@@ -4,9 +4,10 @@ import { cleanDrawingMarkup, type MarkupPurifier } from "./engine/cleanMarkup.js
 import { abc2svgDraw, abcjsSizedLayout } from "./engine/draw.js";
 import { withoutScriptDirectives } from "./engine/scriptDirectives.js";
 import { sha1Hex } from "./engine/sha1.js";
-import type { Abc2svgGlobal } from "./engine/types.js";
+import type { Abc2svgGlobal, Abc2svgTune } from "./engine/types.js";
 import { type AbcBlockMessage, abc2svgWarning, placeDecorations } from "./engine/warnings.js";
 import { escapeHtml, failedBlockHtml } from "./failedBlock.js";
+import { interactiveBlockHtml, isInteractive } from "./interactiveMarkup.js";
 import { openInAppUrl } from "./openInApp.js";
 import { type ResolvedOptions, WORDS } from "./options.js";
 
@@ -76,10 +77,20 @@ function blockMessages(
   return placeDecorations(placed, abc);
 }
 
+/** abc2svg's drawing of a block's text, with the block's size and font classes; note boxes when Play is on. */
+function drawWithOptions(engine: Abc2svgGlobal, text: string, options: ResolvedOptions) {
+  const layout = abcjsSizedLayout(options.staffWidth);
+  return abc2svgDraw(engine, text, {
+    fontClassSuffix: fontClassSuffix(text),
+    layout: options.scale === 1 ? layout : { ...layout, scale: (layout.scale ?? 1) * options.scale },
+    noteBoxes: options.play,
+  });
+}
+
 /**
  * Draws a block's text (`blockText`) at the size abcjs drew it at `staffWidth`, times `scale`. The modules the text
  * needs must be loaded already. The SVG is abc2svg's own, before cleaning. `abc` is the block's ABC, which a failed
- * drawing's messages are placed in.
+ * drawing's messages are placed in. With Play on, each note and rest carries an invisible box its player lights.
  */
 export function drawBlockText(
   engine: Abc2svgGlobal,
@@ -89,11 +100,7 @@ export function drawBlockText(
 ): AbcBlockDrawing {
   const { text } = block;
   try {
-    const layout = abcjsSizedLayout(options.staffWidth);
-    const drawing = abc2svgDraw(engine, text, {
-      fontClassSuffix: fontClassSuffix(text),
-      layout: options.scale === 1 ? layout : { ...layout, scale: (layout.scale ?? 1) * options.scale },
-    });
+    const drawing = drawWithOptions(engine, text, options);
     if (drawing.markup.includes("<svg")) {
       return { kind: "drawn", svg: drawing.markup };
     }
@@ -103,6 +110,13 @@ export function drawBlockText(
     return failed([unplaced(String(err))]);
   }
 }
+
+/**
+ * The play data of a block's tunes, read by the same drawing as the block's (so the offsets the player reports are
+ * those of the note boxes on the page). The modules the text needs must be loaded already.
+ */
+export const blockTunes = (engine: Abc2svgGlobal, block: BlockText, options: ResolvedOptions): readonly Abc2svgTune[] =>
+  drawWithOptions(engine, block.text, { ...options, play: true }).tunes;
 
 /** A block that failed before abc2svg could read it (in the browser: abc2svg not loaded). */
 export const failedDrawing = (message: string): AbcBlockDrawing => failed([unplaced(message)]);
@@ -119,16 +133,22 @@ function openInAppLink(abc: string, options: ResolvedOptions): string {
 /**
  * One block as HTML: the cleaned drawing in `<div class="abc-music">` with the link under it, or, when nothing was
  * drawn, `<div class="abc-music abc-music--error">` with a heading, the ABC coloured and escaped in a `<pre>`, and
- * abc2svg's messages with their places (failedBlock.ts).
+ * abc2svg's messages with their places (failedBlock.ts). With live mode or Play on, that block is wrapped with its
+ * ABC, its options and its (hidden) buttons for the browser to activate (interactiveMarkup.ts), unless `wrap` is
+ * false (live mode redrawing the block inside its wrapper).
  */
 export function blockHtml(
   drawing: AbcBlockDrawing,
   abc: string,
   options: ResolvedOptions,
   purifier: MarkupPurifier,
+  wrap = true,
 ): string {
-  if (drawing.kind === "drawn") {
-    return `<div class="abc-music">${cleanDrawingMarkup(purifier, drawing.svg)}${openInAppLink(abc, options)}</div>\n`;
-  }
-  return failedBlockHtml(abc, drawing.messages, options.lang);
+  const html =
+    drawing.kind === "drawn"
+      ? `<div class="abc-music">${cleanDrawingMarkup(purifier, drawing.svg)}${openInAppLink(abc, options)}</div>\n`
+      : failedBlockHtml(abc, drawing.messages, options.lang);
+  return wrap && isInteractive(options)
+    ? interactiveBlockHtml(html.replace(/\n$/, ""), abc, options, drawing.kind === "drawn")
+    : html;
 }

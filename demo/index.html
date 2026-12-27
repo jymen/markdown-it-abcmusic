@@ -179,6 +179,16 @@
           text: `:::abc\nX:1\nT:With its range\n%%ambitus 1\nM:3/4\nL:1/4\nK:F\nF A c|f2 e|d c B|A3|]\n:::\n`,
         },
         {
+          title: "live: true, play: true (click the music or Edit to change it; Play lights the notes)",
+          options: { live: true, play: true },
+          text: `:::abc\n${TUNE}:::\n`,
+        },
+        {
+          title: 'live: true, play: true, lang: "fr", on a flute (%%MIDI program 73); Play here stops the other',
+          options: { live: true, play: true, lang: "fr" },
+          text: `:::abc\n${JIG.replace("K:G\n", "K:G\n%%MIDI program 73\n")}:::\n`,
+        },
+        {
           title: "A block abc2svg cannot draw: its ABC coloured, its messages placed in the block's own lines",
           options: {},
           text: `Some text before, so the block does not start at the top of the page.\n\n:::abc\nX:1\nM:6/8\nL:1/8\nK:G\n%%beginps\n% the A part, two bars\n|:"G"GAB "C"c2e|"G"dBG !roll!A2F:|\n:::\n`,

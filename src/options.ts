@@ -44,6 +44,17 @@ export interface MarkdownItAbcMusicOptions {
    * the package's own `vendor/abc2svg/`, as the bundler or the page's import map resolves it. Ignored in Node.
    */
   readonly abc2svgUrl?: string;
+  /**
+   * Live mode, browser only (default false): an "Edit" button under each block, and a click on the drawing, open its
+   * ABC in a text box, and the music is redrawn as the reader types. Edits stay in the page; "Reset" brings the
+   * original back. In Node the block is written with its (hidden) buttons for the browser to activate.
+   */
+  readonly live?: boolean;
+  /**
+   * A "Play" button under each drawn block, browser only (default false): abc2svg's own player (`snd-1.js`) and its
+   * default sound font, both loaded the first time Play is pressed. The notes are lit as they sound.
+   */
+  readonly play?: boolean;
 }
 
 /** Every option with its value settled. */
@@ -55,6 +66,8 @@ export interface ResolvedOptions {
   readonly lang: AbcMusicLang;
   readonly openInApp: boolean;
   readonly abc2svgUrl: string | null;
+  readonly live: boolean;
+  readonly play: boolean;
 }
 
 /** abcjs's default staff width, which markdown-it-abcmusic 0.0.x drew at. */
@@ -110,6 +123,11 @@ export function resolveOptions(options: MarkdownItAbcMusicOptions = {}): Resolve
   if (options.lang !== undefined && options.lang !== "en" && options.lang !== "fr") {
     throw new RangeError('markdown-it-abcmusic: lang must be "en" or "fr"');
   }
+  for (const name of ["openInApp", "live", "play"] as const) {
+    if (options[name] !== undefined && typeof options[name] !== "boolean") {
+      throw new TypeError(`markdown-it-abcmusic: ${name} must be true or false`);
+    }
+  }
   const fonts = options.fonts ?? {};
   return {
     staffWidth: numberIn("staffWidth", options.staffWidth, DEFAULT_STAFF_WIDTH, 50, 10000),
@@ -123,6 +141,8 @@ export function resolveOptions(options: MarkdownItAbcMusicOptions = {}): Resolve
     lang: options.lang ?? "en",
     openInApp: options.openInApp ?? true,
     abc2svgUrl: options.abc2svgUrl ?? null,
+    live: options.live ?? false,
+    play: options.play ?? false,
   };
 }
 
@@ -137,6 +157,17 @@ export const WORDS = {
     messages: "Messages from abc2svg",
     line: "Line",
     column: "column",
+    controls: "Music",
+    play: "Play",
+    stop: "Stop",
+    loading: "Loading the sound…",
+    edit: "Edit",
+    reset: "Reset",
+    abcLabel: "ABC of this music",
+    editHint: "The music is redrawn as you type. Changes stay on this page; Reset brings the original back.",
+    noSound: "Sound is not available in this browser",
+    soundFailed: "The music could not be played",
+    redrawn: "The music is drawn again",
   },
   fr: {
     nothingToDraw: "aucune musique à dessiner",
@@ -147,5 +178,17 @@ export const WORDS = {
     messages: "Messages d'abc2svg",
     line: "Ligne",
     column: "colonne",
+    controls: "Musique",
+    play: "Écouter",
+    stop: "Arrêter",
+    loading: "Chargement du son…",
+    edit: "Modifier",
+    reset: "Rétablir",
+    abcLabel: "ABC de cette musique",
+    editHint:
+      "La musique est redessinée pendant la saisie. Les modifications restent sur cette page ; Rétablir revient à l'original.",
+    noSound: "Le son n'est pas disponible dans ce navigateur",
+    soundFailed: "La musique n'a pas pu être jouée",
+    redrawn: "La musique est de nouveau dessinée",
   },
 } as const satisfies Record<AbcMusicLang, Record<string, string>>;

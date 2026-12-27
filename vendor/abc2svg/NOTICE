@@ -5,12 +5,33 @@ The files in this folder, except NOTICE and SHA256SUMS, are abc2svg by
 Jean-François Moine, release v1.23.7 (2026-11-08), unmodified:
 
 - abc2svg-1.js, the core (its music font embedded as a data URL);
-- the *-1.js modules it loads on demand for some %% directives.
+- the *-1.js modules it loads on demand for some %% directives;
+- snd-1.js, its player, and Scc1t2/, its default sound font (below).
 
 Upstream: https://chiselapp.com/user/moinejf/repository/abc2svg
 Downloaded 2026-11-11 from http://moinejf.free.fr/abc2svg.zip
 (sha256 1175a7e7c1853949b991dd7d072e4614bd4c0e0da4e02f6fea71dc89b9df262b).
 SHA256SUMS lists each file's checksum; the package's tests check them.
+
+snd-1.js is not in that download any more (upstream now offers 1.23.8 only).
+It was built on 2026-12-27 from the v1.23.7 tag's source
+(https://chiselapp.com/user/moinejf/repository/abc2svg/zip/abc2svg-v1.23.7.zip?uuid=v1.23.7)
+by abc2svg's own build.ninja rule (`jscu`: core/license, the first line of each
+input, then util/play.js, sndgen.js, sndaud.js, sf2-parser.js, sndmid.js,
+follow.js, chord.js and drum.js minified by abc2svg's jsmin.js), run with
+tools/abc2svg/build-module.mjs. Nothing in the sources was changed. The same
+procedure on the v1.23.8 tag gives upstream's built 1.23.8 snd-1.js byte for
+byte, and on the 1.23.7 modules it gives the files above except for the year in
+the licence comment of their first lines (the release was built from a
+core/license reading 2014-2025; the tag reads 2014-2026).
+
+Scc1t2/ holds abc2svg's default sound font as abc2svg distributes it: the
+Scc1t2 SoundFont 2 bank, one General MIDI program per file (16384 the drum
+kit), base64 in a JavaScript array. abc2svg credits it to the HammerSound
+collection (http://www.ibiblio.org/thammer/HammerSound/localfiles/soundfonts/).
+The files are identical in the 1.23.7 and 1.23.8 trees. snd-1.js includes the
+JavaScript SoundFont 2 parser by imaya/GREE Inc and Colin Clark (MIT), as
+abc2svg's README states.
 
 Licence: GNU Lesser General Public License, version 3 or later
 (COPYING.LESSER, which builds on the GNU GPL version 3 text in COPYING).

@@ -1,5 +1,40 @@
 # markdown-it-abcmusic
 
+## 1.0.0-alpha.3 (unreleased)
+
+### Added
+
+- **Live mode** (`live: true`, off by default, browser only): an "Edit" button
+  under each block (and a click on the drawing) opens its ABC in a labelled
+  text box; the music is redrawn as the reader types, the failed block shown
+  while it does not draw. "Reset" brings the original back; nothing is saved.
+  The "Open in AbcMusicStudio" link follows the edit. The script guard and the
+  SVG cleaning apply to the typed text.
+- **Play** (`play: true`, off by default, browser only): a "Play"/"Stop" button
+  under each drawn block, through abc2svg's own player (`snd-1.js`) and its
+  default sound font (`Scc1t2`), both loaded at the first press; the notes
+  light as they sound; one block plays at a time. With `play`, the drawing
+  carries an invisible box per note and rest (`rect.abc-music__note`).
+- `activate(root?, { abc2svgUrl? })` in the browser entry, for HTML rendered in
+  Node; `drawPending` activates what it draws. The behaviour code (2 kB gzip)
+  and the player glue (1.5 kB) are separate chunks, loaded on demand.
+- Both options write the same static markup in Node and in the browser: the
+  block wrapped in `div.abc-music-block` with `data-abc-music-abc`,
+  `data-abc-music-options` and hidden buttons. No script, no event attribute.
+- Words in English and French (`lang`): Play, Stop, Edit, Reset, the text box's
+  label and hint, the status messages.
+- `vendor/abc2svg/snd-1.js` (abc2svg 1.23.7, built from its tagged source by
+  its own build rule, `tools/abc2svg/build-module.mjs`) and
+  `vendor/abc2svg/Scc1t2/` (129 instrument files), with their checksums in
+  `SHA256SUMS` and notes in `NOTICE`.
+- `abc-music.css` holds the live and Play rules after the failed block's.
+
+### Changed
+
+- Nothing when both options are off: the HTML is byte for byte alpha.2's.
+- The package grows to about 4 MB packed (the sound font, 5 MB unpacked); a
+  page fetches only the instruments it plays.
+
 ## 1.0.0-alpha.2 (unreleased)
 
 ### Changed

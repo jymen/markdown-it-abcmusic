@@ -1,7 +1,7 @@
 import { abc2svgText } from "./chordSpaces.js";
 import { numberFirstLines } from "./firstLineNumber.js";
 import { HEADING_FONTS, layOutHeadings } from "./titleHeading.js";
-import type { Abc2svgGlobal, Abc2svgInstance, Abc2svgModelVoice, Abc2svgUser } from "./types.js";
+import type { Abc2svgGlobal, Abc2svgInstance, Abc2svgModelVoice, Abc2svgTune, Abc2svgUser } from "./types.js";
 
 /**
  * One abc2svg drawing: the SVG markup and abc2svg's messages. This is the drawing path of AbcMusicStudio's
@@ -21,6 +21,8 @@ export interface Abc2svgDrawing {
   /** Every <svg> abc2svg wrote, concatenated: one per block (title, system, text). */
   readonly markup: string;
   readonly messages: readonly Abc2svgMessage[];
+  /** abc2svg's play data, one entry per tune drawn (`Abc.tunes`), for its sound module. */
+  readonly tunes: readonly Abc2svgTune[];
 }
 
 /**
@@ -71,7 +73,16 @@ export interface Abc2svgDrawOptions {
    * on a page that draws its own needs one that page's counter never gives.
    */
   readonly fontClassSuffix?: string;
+  /**
+   * An invisible box over each note and rest, `<rect class="abc-music__note" data-abc-music-note="<offset>"
+   * fill-opacity="0" …>`, the offset being the symbol's in the text abc2svg read (what its player reports while a
+   * note sounds). The rest of the drawing is unchanged. abc2svg's own `follow` module draws the same boxes.
+   */
+  readonly noteBoxes?: boolean;
 }
+
+/** The symbols a note box is drawn for. */
+const BOXED = new Set(["note", "rest"]);
 
 function applyLayout(abc: Abc2svgInstance, layout: Abc2svgLayout): void {
   abc.set_format("pagewidth", `${layout.width}px`);
@@ -236,6 +247,16 @@ function drawRead(engine: Abc2svgGlobal, text: string, options: Abc2svgDrawOptio
       abcjsDefaultClefs(voices);
     },
   };
+  if (options.noteBoxes) {
+    user.anno_stop = (type, start, _stop, x, y, w, h) => {
+      if (!BOXED.has(type)) {
+        return;
+      }
+      abc.out_svg(`<rect class="abc-music__note" data-abc-music-note="${start}" fill-opacity="0" x="`);
+      abc.out_sxsy(x, '" y="', y);
+      abc.out_svg(`" width="${w.toFixed(2)}" height="${abc.sh(h).toFixed(2)}"/>\n`);
+    };
+  }
   const abc = new engine.Abc(user);
   if (options.layout) {
     applyLayout(abc, options.layout);
@@ -245,5 +266,5 @@ function drawRead(engine: Abc2svgGlobal, text: string, options: Abc2svgDrawOptio
   }
   abc.tosvg("abc2svg", text);
   // abc2svg leaves the first line unnumbered; a score numbering its lines reads "1" there too.
-  return { markup: numberFirstLines(markup), messages };
+  return { markup: numberFirstLines(markup), messages, tunes: abc.tunes ?? [] };
 }

@@ -9,8 +9,8 @@ as SVG with **abc2svg**. Since 1.0 it is AbcMusicStudio's own markdown ABC
 drawing taken out of the app (`../AbcMusicStudioSvelte`), with the same
 output. The plan, its phases and the owner's decisions are in the app:
 `docs/markdown-abc-package/overview.md`. Phases 1 (Node drawing), 2
-(browser, options, link, demo) and 3 (a failed block coloured, its messages
-placed) are done; live mode, sound and publishing follow.
+(browser, options, link, demo), 3 (a failed block coloured, its messages
+placed) and 4 (opt-in live mode and Play) are done; publishing follows.
 
 0.0.x (abcjs inside jsdom, globals set on `globalThis`) is history; `main`
 still holds it until `v1` is merged.
@@ -34,7 +34,12 @@ Never `npm version` or `npm publish` (PUBLISH.md): the owner publishes.
 | Path | Role |
 |---|---|
 | `src/index.ts` | Node entry: default export `markdownItAbcMusic(md, options?)`, public re-exports |
-| `src/browser.ts` | browser entry (export condition `browser`): same default export, abc2svg loaded by `<script>`, placeholders, `drawPending`, `loadAbc2svg` |
+| `src/browser.ts` | browser entry (export condition `browser`): same default export, placeholders, `drawPending`, `activate` (imports `interactive.ts` on demand) |
+| `src/browserEngine.ts` | abc2svg in the page: `<script>` loading, `loadAbc2svg`, the `loadjs` guard (vendored modules; the sound font once `sound.ts` registers it), `drawBlockHtml` |
+| `src/interactiveMarkup.ts` | environment-free static markup of a `live`/`play` block (wrapper, data attributes, hidden buttons, `INTERACTIVE_CSS`) |
+| `src/interactive.ts` | browser, loaded by `activate`: the Edit/Reset/Play buttons, the text box, the debounced redraw, the audio context made in the click |
+| `src/sound.ts` | browser, loaded at the first Play: `snd-1.js`'s `ToAudio` + one `Audio5` (never `AbcPlay`: its MIDI path prompts), note lighting, one block at a time |
+| `src/soundFiles.ts` | literal URLs of `snd-1.js` and the 129 `Scc1t2/<n>.js` files, generated from the folder; only `sound.ts` imports it (so bundles without Play never name them) |
 | `src/options.ts` | the options, their validation and defaults (`resolveOptions`), the package's own words (EN, FR) |
 | `src/plugin.ts` | the rule and renderer both entries install |
 | `src/nodeRender.ts` | Node drawing: `nodeAbc2svg` + DOMPurify on a private jsdom window; `drawAbcBlock`, `abcBlockHtml`, `cleanSvg` |
@@ -46,9 +51,10 @@ Never `npm version` or `npm publish` (PUBLISH.md): the owner publishes.
 | `src/render.ts` | environment-free drawing and HTML: `blockText` (the text drawn and the lines it added), `drawBlockText` (a failed block's messages placed in the block's ABC), `blockHtml` (no node:*, no window) |
 | `src/failedBlock.ts` | a failed block's HTML: the ABC coloured by token (`abc-tok-<kind>`), lines numbered and flagged, the messages, `FAILED_BLOCK_CSS` (the editor's colours, light and dark) |
 | `src/abcTokens.ts` | the app's ABC token reader (`src/lib/codemirror/abcTokens.ts`), unchanged but formatted; exported as `./abc-tokens` |
-| `abc-music.css` | `FAILED_BLOCK_CSS` as a file (written from the constant, a test keeps them equal; Biome skips it), published |
+| `abc-music.css` | `FAILED_BLOCK_CSS` then `INTERACTIVE_CSS` as a file (written from the constant, a test keeps them equal; Biome skips it), published |
 | `src/engine/` | the abc2svg adapter: `node.ts` (loading), `draw.ts` (drawing), `cleanMarkup.ts`, `scriptDirectives.ts`, `chordSpaces.ts`, `firstLineNumber.ts`, `titleHeading.ts`, `types.ts`, `sha1.ts` (sync, for font class names), `version.ts`, offsets, `warnings.ts` (messages 1-based, prefix off, unknown decorations placed) |
-| `vendor/abc2svg/` | abc2svg 1.23.7, **unmodified**, LGPL-3.0-or-later: COPYING, COPYING.LESSER, NOTICE, SHA256SUMS |
+| `vendor/abc2svg/` | abc2svg 1.23.7, **unmodified**, LGPL-3.0-or-later: COPYING, COPYING.LESSER, NOTICE, SHA256SUMS; `snd-1.js` built from the tag by upstream's rule, `Scc1t2/` its default sound font |
+| `tools/abc2svg/build-module.mjs` | rebuilds one abc2svg script from a source tree as upstream's `jscu` rule does (how `snd-1.js` was made; reproduces upstream's 1.23.8 file) |
 | `test/` | Vitest; `fixtures/parity/` written by the app's code; `fixtures/failed/` the package's own failed-block HTML, written by `parity.test.ts` (`toMatchFileSnapshot`, `-u` to rewrite) and read by the browser test |
 | `tools/parity/` | regenerates the parity fixtures from the app checkout (README there) |
 | `demo/`, `tools/demo/` | the demo page and its static server (`npm run demo`), not published |
@@ -79,7 +85,10 @@ refer to the AbcMusicStudio repository.
   against a local server (`test/browser/server.ts`). Vitest rewrites
   `new URL(…, import.meta.url)` into a page address there, and makes
   `document.defaultView` a copy of the window; the tests point it back at
-  `jsdom.window`, where scripts run.
+  `jsdom.window`, where scripts run. jsdom has no Web Audio:
+  `browserLive.test.ts` gives the page a stand-in `AudioContext` and serves a
+  stand-in `snd-1.js` (server `stubs`); real playback is checked in Chrome on
+  the demo (an isolated context, a port of its own).
 - **Safety is always on**: `withoutScriptDirectives` before abc2svg reads any
   text (module loading included), `cleanDrawingMarkup` on every SVG that
   reaches HTML. No option turns either off.
@@ -100,6 +109,16 @@ refer to the AbcMusicStudio repository.
   `tokenColours`; a change there is copied here. A change to the drawing here is made in
   the app too (or the fixtures regenerated from it, `tools/parity/`) until
   the app draws through this package (plan phase 5).
+- **`live` and `play` off = no change.** Every byte of a block's HTML is the
+  same as without them (`test/interactiveMarkup.test.ts` runs the parity
+  fixtures with both set to `false`). On, Node and the browser write the same
+  static markup (`test/fixtures/interactive/`, compared in jsdom), with no
+  script and no event attribute; behaviour comes only from `activate`. Play's
+  note boxes come from `noteBoxes` in `engine/draw.ts` (abc2svg's `anno_stop`,
+  as its `follow` module does); the play data is read by the same drawing, so
+  the offsets match the boxes.
+- Edited ABC goes through the same `drawBlockHtml` path as the page's: never
+  draw typed text any other way.
 - Fixtures and examples are generic or the owner's; never thesession.org
   tunes.
 - Installing from scratch without the lockfile crashes npm 11.5's arborist on

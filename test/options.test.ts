@@ -6,6 +6,7 @@ import { sha1Hex } from "../src/engine/sha1.js";
 import { drawAbcBlock } from "../src/nodeRender.js";
 import { openInAppUrl, storedDeflateRaw } from "../src/openInApp.js";
 import { fontSpec, resolveOptions } from "../src/options.js";
+import { SOUND_FILES } from "../src/soundFiles.js";
 import { VENDOR_FILES } from "../src/vendorFiles.js";
 import { renderMarkdown, withoutLink } from "./helpers.js";
 
@@ -166,11 +167,13 @@ describe("internals the browser shares", () => {
     expect(sha1Hex(text)).toBe(createHash("sha1").update(text).digest("hex"));
   });
 
-  it("lists every vendored script, each at an address that exists", () => {
+  it("lists every vendored script, each at an address that exists: the modules, and the player with its font", () => {
     const folder = new URL("../vendor/abc2svg/", import.meta.url);
-    const scripts = readdirSync(folder).filter((name) => name.endsWith(".js"));
+    const scripts = readdirSync(folder).filter((name) => name.endsWith(".js") && name !== "snd-1.js");
     expect(Object.keys(VENDOR_FILES).sort()).toEqual(scripts.sort());
-    for (const [name, url] of Object.entries(VENDOR_FILES)) {
+    const font = readdirSync(new URL("Scc1t2/", folder)).map((name) => `Scc1t2/${name}`);
+    expect(Object.keys(SOUND_FILES).sort()).toEqual(["snd-1.js", ...font].sort());
+    for (const [name, url] of [...Object.entries(VENDOR_FILES), ...Object.entries(SOUND_FILES)]) {
       expect(url().href.endsWith(`/vendor/abc2svg/${name}`)).toBe(true);
       expect(existsSync(url()), name).toBe(true);
     }

@@ -8,10 +8,10 @@ It is the drawing [AbcMusicStudio](https://www.abcmusicstudio.org) uses for
 the music in its notes, help pages and profiles, taken out of the app: a block
 drawn here is the same SVG the app draws.
 
-> **1.0.0-alpha.2.** Drawing in Node and in the browser, with the options
+> **1.0.0-alpha.3.** Drawing in Node and in the browser, with the options
 > below; a block that cannot be drawn shows its ABC coloured and abc2svg's
-> messages with their lines. A live editing mode and playback come in later
-> 1.0 pre-releases. Nothing here is published to npm yet.
+> messages with their lines; opt-in live editing and playback in the browser.
+> Nothing here is published to npm yet.
 
 ![The demo page](docs/demo-light.png)
 
@@ -121,8 +121,9 @@ markdown-it renders synchronously and a script loads asynchronously, so:
   needs a module not loaded yet: it stays a placeholder for `drawPending`.
   `isAbc2svgLoaded()` tells which state the page is in.
 
-Each placeholder is drawn with the options of the `md.use` that wrote it. If
-abc2svg cannot be fetched, the block shows its ABC and "abc2svg could not be
+Each placeholder is drawn with the options of the `md.use` that wrote it, and
+`drawPending` then activates the live and Play blocks under `root` (see [Live
+mode and Play](#live-mode-and-play)). If abc2svg cannot be fetched, the block shows its ABC and "abc2svg could not be
 loaded"; a later call tries again.
 
 **Where the files come from.** By default each file's address is written
@@ -157,17 +158,23 @@ jsdom window in Node.
 
 ### Size
 
-Measured for 1.0.0-alpha.2 (gzip -9, esbuild 0.25 minified bundle of
-`dist/browser.js`, markdown-it excluded as the host's own). The failed block
-(token reader, colours, messages) added 3.6 kB gzip to alpha.1's 11.9 kB.
+Measured for 1.0.0-alpha.3 (gzip -9, esbuild 0.25 minified bundle of
+`dist/browser.js` with code splitting, markdown-it excluded as the host's own).
+alpha.2 was 15.5 kB gzip; the live and Play markup, its stylesheet and
+`activate` added 2.2 kB to the core. Live mode and the player are separate
+chunks, loaded only when used.
 
 | What | Raw | Gzip | When |
 |---|---|---|---|
-| package code | 38 kB | 15.5 kB | in your bundle |
-| package code + DOMPurify 3.5 | 73 kB | 28.9 kB | in your bundle |
+| package code | 43 kB | 17.7 kB | in your bundle |
+| package code + DOMPurify 3.5 | 78 kB | 31.1 kB | in your bundle |
+| live mode and the buttons (`interactive.js`) | 5.3 kB | 2.0 kB | when a page holds a `live` or `play` block |
+| the player glue (`sound.js`) | 11 kB | 1.5 kB | at the first Play |
 | `abc2svg-1.js` | 327 kB | 109 kB | fetched at the first block |
 | `tunhd-1.js` | 2.9 kB | 1.4 kB | fetched at the first block |
 | another module (`grid-1.js`, `MIDI-1.js`…) | 1–24 kB | | only for a block that asks for it |
+| `snd-1.js` (abc2svg's player) | 52 kB | 17 kB | at the first Play |
+| a sound font instrument (`Scc1t2/0.js`, piano) | 257 kB | 192 kB | at the first Play, per instrument the music uses (flute, 73: 16 kB) |
 
 ## A block that cannot be drawn
 
@@ -247,6 +254,8 @@ range throws at `md.use`, never while rendering.
 | `lang` | `"en"` | `"en"` or `"fr"`: the package's own words (the link, a failed block's heading, "Messages from abc2svg", "Line … column …", "nothing to draw", "abc2svg could not be loaded") and the link's pages (`/fr/…`). abc2svg's messages stay in English. |
 | `openInApp` | `true` | The "Open in AbcMusicStudio" link under each drawn block. `false` removes it. |
 | `abc2svgUrl` | the package's `vendor/abc2svg/` | Browser only: the folder abc2svg's files are fetched from. |
+| `live` | `false` | An "Edit" button under each block: the reader changes the ABC in a text box and sees it redrawn. See [Live mode and Play](#live-mode-and-play). |
+| `play` | `false` | A "Play" button under each drawn block, abc2svg's own player and sound font, loaded at the first press. See [Live mode and Play](#live-mode-and-play). |
 
 ```ts
 md.use(markdownItAbcMusic, { staffWidth: 600, scale: 1.2, transpose: -2, lang: "fr", openInApp: false });
@@ -314,7 +323,98 @@ script guard; `abcBlockRule(md)` only the parsing rule (tokens of type
 `abc_block`, for a renderer of your own); `oneLineAbc` and `abcBlockTune` the
 text transformations above; `openInAppUrl`; `ABC2SVG_VERSION`;
 `colouredAbcHtml` and `FAILED_BLOCK_CSS` (above). Browser:
-`loadAbc2svg`, `drawPending`, `isAbc2svgLoaded`.
+`loadAbc2svg`, `drawPending`, `isAbc2svgLoaded`, `activate`.
+
+## Live mode and Play
+
+Both are off by default, and with both off nothing changes: the HTML is byte
+for byte what it was. Turn either on with `md.use`, in Node or in the browser:
+
+```ts
+md.use(markdownItAbcMusic, { live: true, play: true });
+```
+
+**The markup.** A block is then wrapped, in Node and in the browser alike,
+with its ABC and its options in data attributes, and its buttons, hidden until
+a script activates them (a page without the browser entry shows the music as
+before and no dead button):
+
+```html
+<div class="abc-music-block" data-abc-music-abc="…" data-abc-music-options='{"live":true,"play":true}'>
+  <style>…</style>
+  <div class="abc-music">…the drawing and its link, or the failed block…</div>
+  <div class="abc-music__controls" role="group" aria-label="Music" hidden>
+    <button type="button" class="abc-music__button" data-abc-music-action="play">Play</button>
+    <button type="button" class="abc-music__button" data-abc-music-action="edit" aria-expanded="false">Edit</button>
+  </div>
+</div>
+```
+
+With `play`, each note and rest of the drawing also carries an invisible box,
+`<rect class="abc-music__note" data-abc-music-note="…" fill-opacity="0">`,
+which lights while the note sounds; the rest of the SVG is unchanged.
+
+**Activating it.** `drawPending(root)` activates the blocks it draws and every
+other one under `root`. For HTML rendered in Node (or by `md.render` after
+`loadAbc2svg()`), call `activate(root = document, { abc2svgUrl? })` once the
+HTML is in the page. The code for it (2 kB gzip) is loaded only when such a
+block is there, and abc2svg only when a block is edited or played.
+
+```ts
+import { activate } from "markdown-it-abcmusic";   // the browser entry
+await activate(document.querySelector("article"));
+```
+
+**Live mode** (`live: true`). "Edit", or a click on the drawing (not on its
+link), opens the block's ABC in a labelled text box under the buttons. The
+music is redrawn as the reader types (after a quarter of a second); while the
+text does not draw, the block shows the [failed block](#a-block-that-cannot-be-drawn)
+with its messages placed, and draws again once fixed. "Reset" brings the
+original back. Nothing is saved anywhere: the edits live in the page until it
+is reloaded. The "Open in AbcMusicStudio" link follows the edited ABC. Escape
+in the text box closes it and gives the focus back to "Edit". The script guard
+and the SVG cleaning apply to what the reader types exactly as to the page's
+text: a typed `%%beginjs` is a comment, and nothing it names is fetched.
+
+**Play** (`play: true`). "Play" loads abc2svg's own player, `snd-1.js`, and
+the instruments of its default sound font (`Scc1t2`, one file per General MIDI
+program, fetched as the music needs them: piano unless the score says
+`%%MIDI program …`), then plays every tune of the block in turn, lighting each
+note as it sounds. The button becomes "Stop"; another block's Play stops the
+first; editing a block stops it. The score's `%%soundfont` address is ignored:
+the music plays on the vendored font only. abc2svg's MIDI output is not used,
+so no browser asks for MIDI access. A browser without Web Audio says so in the
+block.
+
+**Accessibility.** Every control is a `<button type="button">` with its name in
+the block's language (Play/Stop, Edit, Reset; Écouter/Arrêter, Modifier,
+Rétablir), the buttons sit in a labelled group, "Edit" carries `aria-expanded`
+and `aria-controls`, the text box has a `<label>` and a hint, and a status line
+(`role="status"`) says when the edited music stops or starts drawing again, or
+that sound is unavailable. Focus
+shows a visible outline. The lit note does not move; its short fade is turned
+off under `prefers-reduced-motion`. Checked in Chrome with Tab, Enter and
+Space.
+
+**Styling.** The rules are in each block's `<style>` and in `abc-music.css`
+(classes `abc-music__controls`, `abc-music__button`, `abc-music__editor`,
+`abc-music__hint`, `abc-music__status`, `abc-music__note--on`; custom
+properties `--abc-music-focus`, `--abc-music-note`, `--abc-music-border`,
+`--abc-music-muted`), each selector in `:where()` so the page's rules win.
+
+**Content Security Policy.** No `eval` and no inline event attribute: the
+behaviour is attached with listeners. What a policy must allow:
+
+- `script-src` the abc2svg folder (as for drawing): `snd-1.js` and the sound
+  font files `Scc1t2/<n>.js` are loaded as scripts from it;
+- `style-src 'unsafe-inline'` for the blocks' own `<style>`, or link
+  `abc-music.css` instead; `snd-1.js` also adds a small `<style>` of its own
+  (for abc2svg's own note-following, unused here), which a strict policy
+  refuses harmlessly;
+- nothing for Web Audio itself (an `AudioContext` needs no directive); the
+  audio context is created in the click on Play, as browsers require.
+
+With `abc2svgUrl`, put the `Scc1t2/` folder in that folder too.
 
 ## Demo
 
@@ -325,7 +425,9 @@ npm run demo     # builds, then serves http://127.0.0.1:5199/ (DEMO_PORT to chan
 Several blocks with every option, the placeholders drawn by `drawPending`, a
 light and a dark page (`?theme=dark`; abc2svg draws in `currentColor`, so the
 music takes the text colour), two blocks abc2svg cannot draw (English and
-French), and an editor that redraws on every keystroke.
+French), two live and Play blocks (one in French, on a flute), and an editor
+that redraws on every keystroke. Screenshots: `docs/live-play-light.png`,
+`docs/live-play-dark.png`.
 No bundler: the page imports `dist/browser.js` through an import map.
 
 ## Safety
@@ -369,6 +471,13 @@ time (in Node), or the page fetches them as separate scripts (in the
 browser). A bundler copies them as separate asset files, which keeps them
 separate and replaceable. You can replace them with another abc2svg 1.x build; `SHA256SUMS` lists
 the shipped files and the tests check them.
+
+The player, `snd-1.js`, is abc2svg 1.23.7's, built from its tagged source by
+abc2svg's own build rule (upstream no longer offers 1.23.7 as built files;
+`tools/abc2svg/build-module.mjs`, which rebuilds upstream's 1.23.8 `snd-1.js`
+byte for byte). The sound font, `vendor/abc2svg/Scc1t2/`, is abc2svg's default
+one as abc2svg distributes it (the Scc1t2 SoundFont, credited by abc2svg to
+the HammerSound collection); see `vendor/abc2svg/NOTICE`.
 
 ## Migrating from 0.0.x
 

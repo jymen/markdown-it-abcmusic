@@ -6,6 +6,7 @@ import { ABC_DIRECTIVES } from "../src/abcDirectives.js";
 import { placeDecorations } from "../src/engine/warnings.js";
 import { colouredAbcHtml, FAILED_BLOCK_CSS } from "../src/failedBlock.js";
 import { drawAbcBlock } from "../src/index.js";
+import { INTERACTIVE_CSS } from "../src/interactiveMarkup.js";
 import { renderMarkdown, renderUserMarkdown } from "./helpers.js";
 
 /** A block abc2svg cannot draw: no music, and a clef it does not know on the block's fourth line. */
@@ -156,8 +157,10 @@ describe("the lines the package adds", () => {
 });
 
 describe("the published stylesheet", () => {
-  it("is the failed block's own", () => {
-    expect(readFileSync(new URL("../abc-music.css", import.meta.url), "utf8")).toContain(`*/\n${FAILED_BLOCK_CSS}\n`);
+  it("is the failed block's own, then the live and Play block's", () => {
+    expect(readFileSync(new URL("../abc-music.css", import.meta.url), "utf8")).toContain(
+      `*/\n${FAILED_BLOCK_CSS}\n${INTERACTIVE_CSS}\n`,
+    );
   });
 
   it("gives every token kind a themable colour, light and dark", () => {

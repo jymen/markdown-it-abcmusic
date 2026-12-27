@@ -1,19 +1,9 @@
-import createDOMPurify from "dompurify";
 import type { MarkdownIt } from "markdown-it";
-import type { Abc2svgGlobal } from "./engine/types.js";
-import { ABC2SVG_MODULE, HEADING_MODULE_DIRECTIVE } from "./engine/version.js";
-import { type MarkdownItAbcMusicOptions, type ResolvedOptions, resolveOptions, WORDS } from "./options.js";
+import { drawBlockHtml, loadAbc2svg, loadedEngine, modulesSettled, pagePurifier } from "./browserEngine.js";
+import { BLOCK_CLASS } from "./interactiveMarkup.js";
+import { type MarkdownItAbcMusicOptions, type ResolvedOptions, resolveOptions } from "./options.js";
 import { installAbcMusic } from "./plugin.js";
-import {
-  type AbcBlockDrawing,
-  blockHtml,
-  blockText,
-  drawBlockText,
-  escapeHtml,
-  failedDrawing,
-  moduleScanText,
-} from "./render.js";
-import { VENDOR_FILES } from "./vendorFiles.js";
+import { blockHtml, blockText, drawBlockText, escapeHtml, moduleScanText } from "./render.js";
 
 /**
  * The browser entry, the one bundlers pick through the `browser` export condition. Same default export and options
@@ -31,112 +21,8 @@ import { VENDOR_FILES } from "./vendorFiles.js";
  * stylesheet into the page's head.
  */
 
-interface PageAbc2svg {
-  abc2svg?: Abc2svgGlobal;
-}
-
-/** abc2svg once loaded, the load in progress, and the module scripts still on their way. */
-let engine: Abc2svgGlobal | null = null;
-let engineLoad: Promise<Abc2svgGlobal> | null = null;
-let base: string | null = null;
-const inFlight = new Set<Promise<void>>();
-
-/** The address of a vendored file: under the page's `abc2svgUrl`, else where the bundler or the import map put it. */
-function fileUrl(file: string): string {
-  if (base !== null) {
-    return new URL(file, base.endsWith("/") ? base : `${base}/`).href;
-  }
-  const url = VENDOR_FILES[file];
-  if (!url) {
-    throw new Error(`${file} is not a vendored abc2svg file`);
-  }
-  return url().href;
-}
-
-function pageWindow(): Window & typeof globalThis {
-  return document.defaultView ?? window;
-}
-
-function loadScript(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = src;
-    script.async = false;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error(`${src} could not be loaded`));
-    document.head.append(script);
-  });
-}
-
-/**
- * The modules `text`'s `%%` directives need; resolves once every module script on its way has run. abc2svg keeps a
- * single relay for all pending loads (the last caller's), so completion is read from the scripts this package
- * started (`inFlight`), never from the relay.
- */
-async function loadModules(loaded: Abc2svgGlobal, text: string): Promise<void> {
-  loaded.modules.load(
-    text,
-    () => undefined,
-    () => undefined,
-  );
-  while (inFlight.size > 0) {
-    await Promise.all([...inFlight]);
-  }
-}
-
-function install(loaded: Abc2svgGlobal): Abc2svgGlobal {
-  loaded.loadjs = (file, relay, onerror) => {
-    // A vendored module by its bare name only, never a path (`%%loadjs ../../x.js`).
-    if (!(ABC2SVG_MODULE.test(file) && file in VENDOR_FILES)) {
-      onerror?.(file);
-      return;
-    }
-    const load = loadScript(fileUrl(file)).then(relay, () => onerror?.(file));
-    inFlight.add(load);
-    void load.finally(() => inFlight.delete(load));
-  };
-  return loaded;
-}
-
-/**
- * Loads abc2svg into the page, once: its core and the tune-heading module every block uses. Later calls return the
- * same promise; the first `abc2svgUrl` given wins. A page that already loaded abc2svg itself (`window.abc2svg`)
- * keeps that copy, and its drawings follow that version. Rejects when the script cannot be fetched; a later call
- * tries again.
- */
-export function loadAbc2svg(options: { readonly abc2svgUrl?: string | null } = {}): Promise<void> {
-  if (!engineLoad) {
-    base = options.abc2svgUrl ?? null;
-    // The window the scripts run in: the document's own (also under test harnesses that copy a window's globals).
-    const page = pageWindow() as unknown as PageAbc2svg;
-    const core = page.abc2svg?.Abc ? Promise.resolve() : loadScript(fileUrl("abc2svg-1.js"));
-    engineLoad = core.then(async () => {
-      if (!page.abc2svg?.Abc) {
-        throw new Error("abc2svg-1.js defined no abc2svg global");
-      }
-      const loaded = install(page.abc2svg);
-      await loadModules(loaded, HEADING_MODULE_DIRECTIVE);
-      engine = loaded;
-      return loaded;
-    });
-    engineLoad.catch(() => {
-      engineLoad = null;
-      base = null;
-    });
-  }
-  return engineLoad.then(() => undefined);
-}
-
 /** True once abc2svg is loaded: blocks rendered from now on are drawn at once unless they need another module. */
-export const isAbc2svgLoaded = (): boolean => engine !== null;
-
-let purifier: ReturnType<typeof createDOMPurify> | null = null;
-
-/** DOMPurify on the page's own window. */
-function pagePurifier(): ReturnType<typeof createDOMPurify> {
-  purifier ??= createDOMPurify(pageWindow());
-  return purifier;
-}
+export const isAbc2svgLoaded = (): boolean => loadedEngine() !== null;
 
 /** Options per `md.use`, so a placeholder is drawn with the options of the instance that wrote it. */
 const instances = new Map<string, ResolvedOptions>();
@@ -149,10 +35,11 @@ function pendingHtml(abc: string, instance: string): string {
 
 /** The block drawn now when abc2svg and every module it needs are here, else a placeholder (and the load started). */
 function renderBlock(abc: string, options: ResolvedOptions, instance: string): string {
+  const engine = loadedEngine();
   if (engine) {
     const text = blockText(abc, options);
     if (
-      inFlight.size === 0 &&
+      modulesSettled() &&
       engine.modules.load(
         moduleScanText(text),
         () => undefined,
@@ -169,8 +56,8 @@ function renderBlock(abc: string, options: ResolvedOptions, instance: string): s
 
 /**
  * Draws every placeholder under `root` (default: the whole document), in order; resolves to how many were drawn.
- * Each is replaced by its drawing, or by the error block when abc2svg could not be loaded. Safe to call again, and
- * on a root with no placeholder.
+ * Each is replaced by its drawing, or by the error block when abc2svg could not be loaded. Then activates the live
+ * and Play blocks under `root` (`activate`). Safe to call again, and on a root with no placeholder.
  */
 export async function drawPending(root: ParentNode = document): Promise<number> {
   const blocks = [...root.querySelectorAll<HTMLElement>(`.${PENDING}`)];
@@ -178,22 +65,38 @@ export async function drawPending(root: ParentNode = document): Promise<number> 
   for (const block of blocks) {
     const options = instances.get(block.dataset.abcMusic ?? "") ?? resolveOptions();
     const abc = block.querySelector("pre")?.textContent ?? "";
-    let drawing: AbcBlockDrawing;
-    try {
-      await loadAbc2svg(options);
-      const loaded = engine as Abc2svgGlobal;
-      const text = blockText(abc, options);
-      await loadModules(loaded, moduleScanText(text));
-      drawing = drawBlockText(loaded, text, abc, options);
-    } catch {
-      drawing = failedDrawing(WORDS[options.lang].notLoaded);
-    }
+    const { html } = await drawBlockHtml(abc, options);
     if (block.isConnected) {
-      block.outerHTML = blockHtml(drawing, abc, options, pagePurifier());
+      block.outerHTML = html;
       drawn += 1;
     }
   }
+  await activate(root);
   return drawn;
+}
+
+/**
+ * Gives the live and Play blocks under `root` (default: the whole document) their behaviour: the blocks written with
+ * `live` or `play` on, by `md.render` in this page or in Node. Their buttons are hidden until then. The code for it
+ * is loaded only when such a block is there; resolves to how many blocks were activated. Safe to call again.
+ * `abc2svgUrl` is where abc2svg's files are fetched from when this is the first call to load them.
+ */
+export async function activate(
+  root: ParentNode = document,
+  options: { readonly abc2svgUrl?: string } = {},
+): Promise<number> {
+  const blocks = [...root.querySelectorAll<HTMLElement>(`.${BLOCK_CLASS}:not([data-abc-music-active])`)];
+  if (blocks.length === 0) {
+    return 0;
+  }
+  const { attachBlock } = await import("./interactive.js");
+  let attached = 0;
+  for (const block of blocks) {
+    if (attachBlock(block, options.abc2svgUrl ?? null)) {
+      attached += 1;
+    }
+  }
+  return attached;
 }
 
 /**
@@ -229,4 +132,4 @@ export {
   type MarkdownItAbcMusicOptions,
 } from "./options.js";
 export type { AbcBlockDrawing } from "./render.js";
-export { markdownItAbcMusic };
+export { loadAbc2svg, markdownItAbcMusic };

@@ -206,7 +206,15 @@ export interface Abc2svgInstance {
   sh: (h: number) => number;
   /** Sets a format parameter as a `%%name value` line in a file header does, before the text is read. */
   set_format: (name: string, value: string) => void;
+  /** The play data of every tune this instance has read, in order. */
+  readonly tunes?: readonly Abc2svgTune[];
 }
+
+/**
+ * One tune's play data as abc2svg keeps it (`Abc.tunes`): its first symbol in time, its voice table, its info fields
+ * and its format. Handed as is to the sound module (`ToAudio().add(first, voices, format)`).
+ */
+export type Abc2svgTune = readonly [first: unknown, voices: unknown, info: unknown, format: unknown];
 
 /** A font of abc2svg's format, as `cfmt()` holds it. */
 export interface Abc2svgFont {
