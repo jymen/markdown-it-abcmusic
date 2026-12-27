@@ -28,8 +28,6 @@ const HEAD = "X:1\nT:Probe\nM:4/4\nL:1/8\nK:G\n";
 const PAYLOADS: Record<string, string> = {
   "a background colour": `X:1\n%%bgcolor red">${IMG}\nT:Probe\nM:4/4\nL:1/8\nK:G\nGABc d2d2|\n`,
   "a tempo text": `X:1\nT:Probe\nM:4/4\nL:1/8\nQ:"${IMG}" 1/4=120\nK:G\nGABc d2d2|\n`,
-  "an escaped font":
-    "X:1\n%%titlefont x\\u003c/style\\u003e\\u003cimg src=x onerror=alert(1)\\u003e 20\nT:Probe\nM:4/4\nL:1/8\nK:G\nGABc d2d2|\n",
   "an inline setfont": `${HEAD}[I:setfont-1 x</style>${IMG} 20] "$1hi"GABc d2d2|\n`,
 };
 const RUNS = /<img|<script|<foreignObject|<form|<input|<video|<iframe|<a[\s>]|\son[a-z]+\s*=|javascript:/i;
@@ -45,7 +43,16 @@ function drawn(abc: string): string {
   }).markup;
 }
 
+/** Through the guard until 2026-12-27, when it learned to read `\u` escapes as abc2svg does. */
+const ESCAPED_FONT =
+  "X:1\n%%titlefont x\\u003c/style\\u003e\\u003cimg src=x onerror=alert(1)\\u003e 20\nT:Probe\nM:4/4\nL:1/8\nK:G\nGABc d2d2|\n";
+
 describe("a drawing is cleaned before it reaches a page", () => {
+  it("stops the markup an escaped font carries at the guard now", () => {
+    expect(withoutScriptDirectives(ESCAPED_FONT)).not.toContain("titlefont");
+    expect(drawn(ESCAPED_FONT)).not.toMatch(RUNS);
+  });
+
   for (const [name, abc] of Object.entries(PAYLOADS)) {
     it(`removes the markup ${name} carries`, () => {
       expect(drawn(abc)).toMatch(RUNS);

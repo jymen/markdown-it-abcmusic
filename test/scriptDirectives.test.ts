@@ -150,3 +150,35 @@ describe("PostScript, tune selection and prototype names (automated review, 2026
     expect(withoutScriptDirectives(text)).toBe(text);
   });
 });
+
+describe("escapes, selector expressions and an added X: line (automated review, 2026-12-27)", () => {
+  it("read a line with its \\u escapes decoded, as abc2svg acts on it", () => {
+    for (const line of [
+      "%%\\u006coadjs evil.js",
+      "%%map \\u005f_proto__ C print=D",
+      "%%titlefont x\\u003c/style\\u003e 20",
+      "%%\\u0062eginjs",
+    ]) {
+      const text = `X:1\n${line}\nK:C\nC|\n`;
+      expect(withoutScriptDirectives(text)).toBe(`X:1\n%${" ".repeat(line.length - 1)}\nK:C\nC|\n`);
+    }
+    expect(withoutScriptDirectives("X:1\nT:Caf\\u00e9\nK:C\nC|\n")).toBe("X:1\nT:Caf\\u00e9\nK:C\nC|\n");
+  });
+
+  it("neutralise %%tune and %%voice whose argument is not plain words, keeping plain ones", () => {
+    expect(withoutScriptDirectives("%%tune (a+)+$\nX:1\nK:C\nC|\n")).toBe("%            \nX:1\nK:C\nC|\n");
+    expect(withoutScriptDirectives("%%voice (a|a)*b\nX:1\nK:C\nC|\n")).toBe("%              \nX:1\nK:C\nC|\n");
+    const plain = "%%voice T1 % the tenor\n%%tune Reel\nX:1\nK:C\nC|\n";
+    expect(withoutScriptDirectives(plain)).toBe(plain);
+  });
+
+  it("guard a text with no X: line once the line is added, so leading spaces cannot hide a block", () => {
+    abc2svgDraw(nodeAbc2svg(), " %%beginjs\nabc2svg.pwned = 1;\n%%endjs\nK:C\nC|\n");
+    expect(engine.pwned).toBeUndefined();
+  });
+
+  it("let no escaped %%map write onto Object.prototype", () => {
+    abc2svgDraw(nodeAbc2svg(), "X:1\n%%map \\u005f_proto__ C print=D\nK:C\nC|\n");
+    expect(Object.keys(Object.prototype)).toEqual([]);
+  });
+});

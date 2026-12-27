@@ -1,5 +1,6 @@
 import { abc2svgText } from "./chordSpaces.js";
 import { numberFirstLines } from "./firstLineNumber.js";
+import { withoutScriptDirectives } from "./scriptDirectives.js";
 import { HEADING_FONTS, layOutHeadings } from "./titleHeading.js";
 import type { Abc2svgGlobal, Abc2svgInstance, Abc2svgModelVoice, Abc2svgTune, Abc2svgUser } from "./types.js";
 
@@ -224,7 +225,10 @@ function drawText(engine: Abc2svgGlobal, text: string, options: Abc2svgDrawOptio
   const lead = text.length - text.trimStart().length;
   // abc2svg's message lines count from 0; the added line is line `numberLine`.
   const numberLine = text.slice(0, lead).match(LINE_BREAK)?.length ?? 0;
-  const drawn = drawRead(engine, `${text.slice(0, lead)}${NUMBER_LINE}${text.slice(lead)}`, options);
+  // Guarded again once the line is in: leading spaces before `%%beginjs` kept it off a line start for the guard, and
+  // the inserted line put it on one (automated review, 2026-12-27). Same length, so the offsets hold.
+  const read = withoutScriptDirectives(`${text.slice(0, lead)}${NUMBER_LINE}${text.slice(lead)}`);
+  const drawn = drawRead(engine, read, options);
   return {
     ...drawn,
     messages: drawn.messages.map((m) => (m.line > numberLine ? { ...m, line: m.line - 1 } : m)),

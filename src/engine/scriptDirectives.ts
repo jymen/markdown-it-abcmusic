@@ -5,27 +5,52 @@
  * server, so none of that may reach abc2svg. Every text is passed through `withoutScriptDirectives` before abc2svg
  * reads it (the drawing, the model, the module loader): those directives and their blocks become comment lines of the
  * same length, so every offset still points at the text given, and a block never turns into a blank line that would
- * end the tune. Also neutralised: `%%ss-pref` and `%%abcm2ps`, which change the directive prefix this scan follows, `%%show_source`,
+ * end the tune. Every check reads a line with its `\uXXXX` escapes decoded, as abc2svg acts on it. Also neutralised:
+ * `%%beginps` (PostScript reaching the page), `%%select`, and `%%tune` or `%%voice` with more than plain words (a
+ * regular expression from the text), any line naming `__proto__`, `constructor` or `prototype`, `%%ss-pref` and
+ * `%%abcm2ps`, which change the directive prefix this scan follows, `%%show_source`,
  * whose argument abc2svg writes into the drawing as markup, and a font directive whose value could leave its `<style>`.
  */
 
 /** abc2svg's directive line: an optional `%abc ` mark, then `%` and one prefix character, or `I:`; then the name. */
 const DIRECTIVE = /^(?:%abc )?(%.|I:)\s*(\S+)/;
-/** The blocks abc2svg runs (`js`) or draws as raw markup (`ml`, `svg`). */
-// `ps` too: `%%beginps` loads abc2svg's PostScript interpreter (psvg-1.js), whose `.window` and `.call` reach any
-// function of the page (automated review, 2026-12-27).
+/**
+ * The blocks abc2svg runs (`js`), draws as raw markup (`ml`, `svg`), or hands to its PostScript interpreter (`ps`):
+ * `%%beginps` loads `psvg-1.js`, whose `.window` and `.call` operators reach any function of the page, so
+ * `.window (eval) 1 .call` ran code (automated review of markdown-it-abcmusic, 2026-12-27).
+ */
 const CODE_BLOCKS = new Set(["js", "ml", "svg", "ps"]);
 /**
  * Single-line directives that load a script, change the directive prefix, or (`show_source`) hand their argument to
  * the drawing as raw markup: abc2svg writes `%%show_source *<tag>` straight into the output, so a pasted
  * `<img onerror=…>` ran in the page (found by the /abc-check review, 2026-12-25).
  */
-// `select` hands a regular expression from the text to abc2svg (automated review, 2026-12-27).
 const CODE_LINES = new Set(["loadjs", "ss-pref", "abcm2ps", "show_source", "select"]);
 /**
+ * `%%tune` and `%%voice` take a regular expression from the text too (abc2svg's `tune_filter`, `voice_filter`), so a
+ * crafted one could hang the page or the server; kept when the argument is plain words, which match only themselves
+ * (automated review, 2026-12-27).
+ */
+const SELECTOR_LINES = new Set(["tune", "voice"]);
+const LITERAL_SELECTOR = /^[\w .:-]*$/;
+/** A `%` comment after a directive's argument (abc2svg's `uncomment`; `\%` is a literal percent). */
+const TRAILING_COMMENT = /(^|[^\\])%.*$/;
+/**
+ * abc2svg decodes `\uXXXX` in a directive line before acting on it (`uncomment` → `cnv_escape`, code points from
+ * 0x20), so `%%\u006coadjs` or `%%map \u005f_proto__` read as plain text here would get through: every check reads
+ * the line decoded (automated review, 2026-12-27).
+ */
+const decoded = (line: string): string =>
+  line.includes("\\u")
+    ? line.replace(/\\u([0-9a-fA-F]{4})/g, (sequence, hex: string) => {
+        const code = Number.parseInt(hex, 16);
+        return code < 0x20 ? sequence : String.fromCharCode(code);
+      })
+    : line;
+/**
  * A line naming `__proto__`, `constructor` or `prototype`: abc2svg's `%%map` stores notes under the map's name in a
- * plain object, so `%%map __proto__ …` (or `I:map`, inline `[I:map …]`) wrote onto `Object.prototype`, which outlives
- * the block in Node (automated review, 2026-12-27). No ABC needs these words; such a line is neutralised whole.
+ * plain object, so `%%map __proto__ …` (or `I:map`, inline `[I:map …]`) wrote onto `Object.prototype`, which on the
+ * server outlives the score (automated review, 2026-12-27). No ABC needs these words; such a line is neutralised whole.
  */
 const PROTOTYPE_NAME = /__proto__|\bconstructor\b|\bprototype\b/;
 
@@ -58,7 +83,7 @@ export const hasScriptDirectives = (text: string): boolean => withoutScriptDirec
 /** `text` with every script directive and block made a comment, character for character. */
 export function withoutScriptDirectives(text: string): string {
   if (
-    !/(?:begin(?:js|ml|svg|ps)|loadjs|ss-pref|abcm2ps|show_source|select|font|__proto__|constructor|prototype)/.test(
+    !/(?:begin|loadjs|ss-pref|abcm2ps|show_source|select|tune|voice|font|__proto__|constructor|prototype|\\u)/.test(
       text,
     )
   ) {
@@ -67,20 +92,32 @@ export function withoutScriptDirectives(text: string): string {
   const lines = text.split("\n");
   let changed = false;
   for (let i = 0; i < lines.length; i++) {
-    if (PROTOTYPE_NAME.test(lines[i])) {
+    const line = decoded(lines[i]);
+    if (PROTOTYPE_NAME.test(line)) {
       lines[i] = commented(lines[i]);
       changed = true;
       continue;
     }
-    const match = DIRECTIVE.exec(lines[i]);
+    const match = DIRECTIVE.exec(line);
     if (!match) continue;
     const [, prefix, name] = match;
-    if (CODE_LINES.has(name) || (FONT_DIRECTIVE.test(name) && unsafeFontValue(lines[i].slice(match[0].length)))) {
+    const argument = line.slice(match[0].length);
+    if (
+      CODE_LINES.has(name) ||
+      (FONT_DIRECTIVE.test(name) && unsafeFontValue(argument)) ||
+      (SELECTOR_LINES.has(name) && !LITERAL_SELECTOR.test(argument.replace(TRAILING_COMMENT, "$1").trim()))
+    ) {
       lines[i] = commented(lines[i]);
       changed = true;
       continue;
     }
     if (!name.startsWith("begin") || !CODE_BLOCKS.has(name.slice(5))) continue;
+    // abc2svg opens a block on the name as written; one spelled with escapes reaches it decoded as a single line.
+    if (DIRECTIVE.exec(lines[i])?.[2] !== name) {
+      lines[i] = commented(lines[i]);
+      changed = true;
+      continue;
+    }
     // abc2svg ends the block at the first line opening with the same prefix and `end<type>`; with none, it reads
     // nothing more of the text.
     const end = `${prefix}end${name.slice(5)}`;
