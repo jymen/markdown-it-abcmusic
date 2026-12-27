@@ -12,13 +12,22 @@
 /** abc2svg's directive line: an optional `%abc ` mark, then `%` and one prefix character, or `I:`; then the name. */
 const DIRECTIVE = /^(?:%abc )?(%.|I:)\s*(\S+)/;
 /** The blocks abc2svg runs (`js`) or draws as raw markup (`ml`, `svg`). */
-const CODE_BLOCKS = new Set(["js", "ml", "svg"]);
+// `ps` too: `%%beginps` loads abc2svg's PostScript interpreter (psvg-1.js), whose `.window` and `.call` reach any
+// function of the page (automated review, 2026-12-27).
+const CODE_BLOCKS = new Set(["js", "ml", "svg", "ps"]);
 /**
  * Single-line directives that load a script, change the directive prefix, or (`show_source`) hand their argument to
  * the drawing as raw markup: abc2svg writes `%%show_source *<tag>` straight into the output, so a pasted
  * `<img onerror=…>` ran in the page (found by the /abc-check review, 2026-12-25).
  */
-const CODE_LINES = new Set(["loadjs", "ss-pref", "abcm2ps", "show_source"]);
+// `select` hands a regular expression from the text to abc2svg (automated review, 2026-12-27).
+const CODE_LINES = new Set(["loadjs", "ss-pref", "abcm2ps", "show_source", "select"]);
+/**
+ * A line naming `__proto__`, `constructor` or `prototype`: abc2svg's `%%map` stores notes under the map's name in a
+ * plain object, so `%%map __proto__ …` (or `I:map`, inline `[I:map …]`) wrote onto `Object.prototype`, which outlives
+ * the block in Node (automated review, 2026-12-27). No ABC needs these words; such a line is neutralised whole.
+ */
+const PROTOTYPE_NAME = /__proto__|\bconstructor\b|\bprototype\b/;
 
 /**
  * A font directive (`%%titlefont`, `%%setfont-1`, …): abc2svg writes its family and `class=` into the drawing's `<style>`
@@ -48,10 +57,21 @@ export const hasScriptDirectives = (text: string): boolean => withoutScriptDirec
 
 /** `text` with every script directive and block made a comment, character for character. */
 export function withoutScriptDirectives(text: string): string {
-  if (!/(?:begin(?:js|ml|svg)|loadjs|ss-pref|abcm2ps|show_source|font)/.test(text)) return text;
+  if (
+    !/(?:begin(?:js|ml|svg|ps)|loadjs|ss-pref|abcm2ps|show_source|select|font|__proto__|constructor|prototype)/.test(
+      text,
+    )
+  ) {
+    return text;
+  }
   const lines = text.split("\n");
   let changed = false;
   for (let i = 0; i < lines.length; i++) {
+    if (PROTOTYPE_NAME.test(lines[i])) {
+      lines[i] = commented(lines[i]);
+      changed = true;
+      continue;
+    }
     const match = DIRECTIVE.exec(lines[i]);
     if (!match) continue;
     const [, prefix, name] = match;

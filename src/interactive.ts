@@ -320,6 +320,9 @@ class InteractiveBlock {
   }
 }
 
+/** The options a block's data attribute may carry: drawing only, never a script address. */
+const DRAWING_OPTION_KEYS = ["staffWidth", "scale", "fonts", "transpose", "lang", "openInApp", "live", "play"] as const;
+
 /**
  * Activates one block written by interactiveMarkup.ts: reads its ABC and options back, shows its buttons and gives
  * them their behaviour. False when the block is already active or its data cannot be read.
@@ -330,8 +333,16 @@ export function attachBlock(root: HTMLElement, abc2svgUrl: string | null): boole
   }
   let options: ResolvedOptions;
   try {
-    const given = JSON.parse(root.dataset.abcMusicOptions ?? "{}") as MarkdownItAbcMusicOptions;
-    options = resolveOptions({ ...given, ...(abc2svgUrl ? { abc2svgUrl } : {}) });
+    // Only drawing options come from the page: where abc2svg's scripts load from is the host's own argument, never
+    // a data attribute, which markdown with raw HTML could forge (automated review, 2026-12-27).
+    const given = JSON.parse(root.dataset.abcMusicOptions ?? "{}") as Record<string, unknown>;
+    const drawing: MarkdownItAbcMusicOptions = {};
+    for (const key of DRAWING_OPTION_KEYS) {
+      if (key in given) {
+        Object.assign(drawing, { [key]: given[key] });
+      }
+    }
+    options = resolveOptions({ ...drawing, ...(abc2svgUrl ? { abc2svgUrl } : {}) });
   } catch {
     return false;
   }

@@ -127,3 +127,26 @@ describe("font directives", () => {
     expect(withoutScriptDirectives(`X:1\n${apostrophe}\nK:C\n`)).not.toContain("class=a'b");
   });
 });
+
+describe("PostScript, tune selection and prototype names (automated review, 2026-12-27)", () => {
+  it("neutralise a %%beginps block, whose interpreter reaches the page", () => {
+    const text = "X:1\nK:C\n%%beginps\n.window (eval) 1 .call\n%%endps\nC|\n";
+    const safe = withoutScriptDirectives(text);
+    expect(safe).not.toContain(".window");
+    expect(safe).not.toContain("beginps");
+    expect(safe).toContain("C|");
+    expect(safe.length).toBe(text.length);
+  });
+
+  it("neutralise %%select and any line naming __proto__, constructor or prototype", () => {
+    const text = "%%select (a+)+$\nX:1\n%%map __proto__ C print=D\nK:C\n[I:map constructor C] C|\n";
+    const safe = withoutScriptDirectives(text);
+    expect(safe).not.toMatch(/select|__proto__|constructor/);
+    expect(safe.split("\n").map((l) => l.length)).toEqual(text.split("\n").map((l) => l.length));
+  });
+
+  it("leave an ordinary %%map alone", () => {
+    const text = "X:1\n%%map mymap C print=D\nK:C\nC|\n";
+    expect(withoutScriptDirectives(text)).toBe(text);
+  });
+});
