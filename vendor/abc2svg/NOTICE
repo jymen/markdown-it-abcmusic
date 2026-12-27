@@ -30,6 +30,9 @@ the Scc1t2 SoundFont 2 bank, one General MIDI program per file, base64 in a
 JavaScript array. Only the files of the traditional instruments are kept
 (src/tradInstruments.ts lists them); each kept file is unchanged. abc2svg credits it to the HammerSound
 collection (http://www.ibiblio.org/thammer/HammerSound/localfiles/soundfonts/).
+Its authors state no licence: it is third-party material, redistributed
+unchanged with this credit as abc2svg redistributes it, and is not covered by
+markdown-it-abcmusic's MIT licence.
 The files are identical in the 1.23.7 and 1.23.8 trees. snd-1.js includes the
 JavaScript SoundFont 2 parser by imaya/GREE Inc and Colin Clark (MIT), as
 abc2svg's README states.

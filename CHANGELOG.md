@@ -16,7 +16,10 @@
   light as they sound; one block plays at a time. Only the instruments of
   traditional music are shipped (23 General MIDI programs, 0.5 MB instead of
   5 MB); a voice plays the flute unless its score names another, and a program
-  not shipped (piano, organ…) plays the flute too. With `play`, the drawing
+  not shipped (piano, organ…) plays the flute too.
+- README "Third-party material": abc2svg (LGPL), the SoundFont parser (MIT)
+  and the Scc1t2 sound font (HammerSound, no stated licence, redistributed
+  unchanged with its credit), none covered by the package's MIT licence. With `play`, the drawing
   carries an invisible box per note and rest (`rect.abc-music__note`).
 - `activate(root?, { abc2svgUrl? })` in the browser entry, for HTML rendered in
   Node; `drawPending` activates what it draws. The behaviour code (2 kB gzip)

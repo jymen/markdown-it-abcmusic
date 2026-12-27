@@ -490,6 +490,17 @@ one as abc2svg distributes it (the Scc1t2 SoundFont, credited by abc2svg to
 the HammerSound collection), its traditional instruments only, each file
 unchanged; see `vendor/abc2svg/NOTICE`.
 
+### Third-party material
+
+| Material | Author | Terms |
+|---|---|---|
+| abc2svg 1.23.7 (`vendor/abc2svg/*.js`) | Jean-François Moine | LGPL-3.0-or-later (`COPYING.LESSER`, `COPYING`) |
+| SoundFont 2 parser inside `snd-1.js` | imaya / GREE Inc, Colin Clark | MIT |
+| Scc1t2 sound font, 23 instruments (`vendor/abc2svg/Scc1t2/`) | the HammerSound collection | no licence stated by its authors; redistributed unchanged, with this credit, as abc2svg redistributes it |
+
+The MIT licence of markdown-it-abcmusic covers the package's own code only,
+not this material, which keeps its own terms.
+
 ## Migrating from 0.0.x
 
 - **The syntax is unchanged** (`:::abc` … `:::`), and two shorter forms are
