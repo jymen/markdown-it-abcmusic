@@ -1,5 +1,11 @@
 # markdown-it-abcmusic
 
+## 1.0.0-rc.1 (2026-12-27)
+
+The release candidate of 1.0, published under the npm dist-tag `next`: the
+alphas below, which were never published, plus the publish script
+(`tools/npm-publish.sh`).
+
 ## 1.0.0-alpha.3 (unreleased)
 
 ### Added

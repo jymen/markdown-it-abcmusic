@@ -8,10 +8,11 @@ It is the drawing [AbcMusicStudio](https://www.abcmusicstudio.org) uses for
 the music in its notes, help pages and profiles, taken out of the app: a block
 drawn here is the same SVG the app draws.
 
-> **1.0.0-alpha.3.** Drawing in Node and in the browser, with the options
-> below; a block that cannot be drawn shows its ABC coloured and abc2svg's
-> messages with their lines; opt-in live editing and playback in the browser.
-> Nothing here is published to npm yet.
+> **1.0.0-rc.1**, the release candidate of 1.0: drawing in Node and in the
+> browser, with the options below; a block that cannot be drawn shows its ABC
+> coloured and abc2svg's messages with their lines; opt-in live editing and
+> playback in the browser. Install it with `npm install markdown-it-abcmusic@next`;
+> `npm install markdown-it-abcmusic` still gives 0.0.x until 1.0.0.
 
 ![The demo page](docs/demo-light.png)
 
