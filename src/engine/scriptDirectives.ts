@@ -33,20 +33,90 @@ const CODE_LINES = new Set(["loadjs", "ss-pref", "abcm2ps", "show_source", "sele
  */
 const SELECTOR_LINES = new Set(["tune", "voice"]);
 const LITERAL_SELECTOR = /^[\w .:-]*$/;
-/** A `%` comment after a directive's argument (abc2svg's `uncomment`; `\%` is a literal percent). */
-const TRAILING_COMMENT = /(^|[^\\])%.*$/;
 /**
- * abc2svg decodes `\uXXXX` in a directive line before acting on it (`uncomment` → `cnv_escape`, code points from
- * 0x20), so `%%\u006coadjs` or `%%map \u005f_proto__` read as plain text here would get through: every check reads
- * the line decoded (automated review, 2026-12-27).
+ * abc2svg reads a directive line through `cnv_escape` before acting on it, so `%%\u006coadjs`, `%%map __proto\__`
+ * (an unknown escape loses its backslash) or `%%map \u5f  _proto__` (`Number("0x5f  ")` is 95) read as plain text
+ * here would get through: every check reads the line decoded the same way (automated review, 2026-12-27). A port of
+ * `cnv_escape` (abc2svg 1.23.7, core/abc2svg.js), every non-ASCII result written as U+FFFD: only ASCII can spell a
+ * name, and any table entry abc2svg has and this lacks leaves more ASCII here, never less.
  */
-const decoded = (line: string): string =>
-  line.includes("\\u")
-    ? line.replace(/\\u([0-9a-fA-F]{4})/g, (sequence, hex: string) => {
-        const code = Number.parseInt(hex, 16);
-        return code < 0x20 ? sequence : String.fromCharCode(code);
-      })
-    : line;
+const ACCENTS = new Set(["`", "'", "^", "~", "=", "_", ".", '"', "o", "H", "v", "c", ";"]);
+const OTHER = "\uFFFD";
+const OCTAVE_ACCIDENTAL = /[1-5]/;
+const LETTER = /[A-Za-z]/;
+function decoded(src: string): string {
+  if (!src.includes("\\")) {
+    return src;
+  }
+  let out = "";
+  let from = 0;
+  for (;;) {
+    const at = src.indexOf("\\", from);
+    if (at < 0) {
+      break;
+    }
+    out += src.slice(from, at);
+    const i = at + 1;
+    const c = src[i];
+    if (c === undefined) {
+      return `${out}\\`;
+    }
+    if ((c === "0" || c === "2") && src[i + 1] === "0" && OCTAVE_ACCIDENTAL.test(src[i + 2] ?? "")) {
+      out += OTHER;
+      from = i + 3;
+      continue;
+    }
+    if (c === "u") {
+      const code = Number(`0x${src.slice(i + 1, i + 5)}`);
+      if (Number.isNaN(code) || code < 0x20) {
+        out += `${src[i + 1] ?? ""}${OTHER}`;
+        from = i + 2;
+        continue;
+      }
+      if (code !== 0x5c) {
+        out += String.fromCharCode(code);
+        from = i + 5;
+        continue;
+      }
+      // `\u005c`: abc2svg writes the backslash and moves past the four digits.
+      out += "\\";
+      from = i + 5;
+      continue;
+    }
+    if (c === "t" || c === "n") {
+      out += c === "t" ? "\t" : "\n";
+      from = i + 1;
+      continue;
+    }
+    const next = src[i + 1];
+    if (next !== undefined && LETTER.test(next) && ACCENTS.has(c)) {
+      out += `${next}${OTHER}`;
+      from = i + 2;
+      continue;
+    }
+    // Any other escape: abc2svg drops the backslash and keeps the character.
+    out += c;
+    from = i + 1;
+  }
+  return out + src.slice(from);
+}
+/**
+ * The argument of `%%tune`, `%%voice` or `%%select` as abc2svg compiles it: raw, never decoded (`uncomment` with no
+ * flag), cut at its first `%` that no backslash escapes, `\%` read as `%`.
+ */
+/** True when a `%%tune` or `%%voice` line, as written, selects by plain words; an escaped name never is. */
+const selectorIsPlain = (raw: string): boolean => {
+  const match = DIRECTIVE.exec(raw);
+  return (
+    match !== null &&
+    SELECTOR_LINES.has(match[2]) &&
+    LITERAL_SELECTOR.test(selectorArgument(raw.slice(match[0].length)))
+  );
+};
+const SELECTOR_COMMENT = /([^\\])%.*/;
+const ESCAPED_PERCENT = /\\%/g;
+const selectorArgument = (raw: string): string =>
+  raw.trimStart().startsWith("%") ? "" : raw.replace(SELECTOR_COMMENT, "$1").replace(ESCAPED_PERCENT, "%").trim();
 /**
  * A line naming `__proto__`, `constructor` or `prototype`: abc2svg's `%%map` stores notes under the map's name in a
  * plain object, so `%%map __proto__ …` (or `I:map`, inline `[I:map …]`) wrote onto `Object.prototype`, which on the
@@ -83,9 +153,7 @@ export const hasScriptDirectives = (text: string): boolean => withoutScriptDirec
 /** `text` with every script directive and block made a comment, character for character. */
 export function withoutScriptDirectives(text: string): string {
   if (
-    !/(?:begin|loadjs|ss-pref|abcm2ps|show_source|select|tune|voice|font|__proto__|constructor|prototype|\\u)/.test(
-      text,
-    )
+    !/(?:begin|loadjs|ss-pref|abcm2ps|show_source|select|tune|voice|font|__proto__|constructor|prototype|\\)/.test(text)
   ) {
     return text;
   }
@@ -105,7 +173,7 @@ export function withoutScriptDirectives(text: string): string {
     if (
       CODE_LINES.has(name) ||
       (FONT_DIRECTIVE.test(name) && unsafeFontValue(argument)) ||
-      (SELECTOR_LINES.has(name) && !LITERAL_SELECTOR.test(argument.replace(TRAILING_COMMENT, "$1").trim()))
+      (SELECTOR_LINES.has(name) && !selectorIsPlain(lines[i]))
     ) {
       lines[i] = commented(lines[i]);
       changed = true;

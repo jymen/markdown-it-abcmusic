@@ -235,7 +235,11 @@ function drawText(engine: Abc2svgGlobal, text: string, options: Abc2svgDrawOptio
   };
 }
 
-function drawRead(engine: Abc2svgGlobal, text: string, options: Abc2svgDrawOptions): Abc2svgDrawing {
+function drawRead(engine: Abc2svgGlobal, given: string, options: Abc2svgDrawOptions): Abc2svgDrawing {
+  // The exact text abc2svg reads, guarded here at the call (automated review, 2026-12-27): a transform between an
+  // earlier guard and this point (an added X: line, chord spaces taken out) could put a directive back together.
+  // Same length, so every offset holds.
+  const text = withoutScriptDirectives(given);
   let markup = "";
   const messages: Abc2svgMessage[] = [];
   const scoped = startDrawing(engine, options.fontClassSuffix);

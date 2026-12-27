@@ -182,3 +182,31 @@ describe("escapes, selector expressions and an added X: line (automated review, 
     expect(Object.keys(Object.prototype)).toEqual([]);
   });
 });
+
+describe("abc2svg's own escape decoding, raw selectors and the text at the call (automated review, 2026-12-27)", () => {
+  it("decode as cnv_escape does: an unknown escape loses its backslash, \\u reads four characters as Number does", () => {
+    for (const line of [
+      "%%map __proto\\__ C print=D",
+      "%%map \\u5f  _proto__ C print=D",
+      "%%\\loadjs x.js",
+      "%%tune \\%(a+)+!",
+      "%%\\u0074une (a+)+$",
+    ]) {
+      const text = `X:1\n${line}\nK:C\nC|\n`;
+      expect(withoutScriptDirectives(text)).toBe(`X:1\n%${" ".repeat(line.length - 1)}\nK:C\nC|\n`);
+    }
+    expect(withoutScriptDirectives("%%voice %|(a+)+!\nX:1\nK:C\nC|\n")).toBe("%%voice %|(a+)+!\nX:1\nK:C\nC|\n");
+    expect(withoutScriptDirectives("X:1\n%%text Caf\\'e\nK:C\nC|\n")).toBe("X:1\n%%text Caf\\'e\nK:C\nC|\n");
+  });
+
+  it("let no prototype name assembled by a later transform reach abc2svg", () => {
+    for (const text of [
+      "X:1\n%%map __proto\\__ C print=D\nK:C\nC|\n",
+      "X:1\n%%map \\u5f  _proto__ C print=D\nK:C\nC|\n",
+      "X:1\nK:C\n[ I:map\v__pro to__\vC\vprint=D] C|\n",
+    ]) {
+      abc2svgDraw(nodeAbc2svg(), text);
+    }
+    expect(Object.keys(Object.prototype)).toEqual([]);
+  });
+});
