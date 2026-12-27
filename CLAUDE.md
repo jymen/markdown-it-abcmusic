@@ -39,7 +39,7 @@ Never `npm version` or `npm publish` (PUBLISH.md): the owner publishes.
 | `src/interactiveMarkup.ts` | environment-free static markup of a `live`/`play` block (wrapper, data attributes, hidden buttons, `INTERACTIVE_CSS`) |
 | `src/interactive.ts` | browser, loaded by `activate`: the Edit/Reset/Play buttons, the text box, the debounced redraw, the audio context made in the click |
 | `src/sound.ts` | browser, loaded at the first Play: `snd-1.js`'s `ToAudio` + one `Audio5` (never `AbcPlay`: its MIDI path prompts), note lighting, one block at a time |
-| `src/soundFiles.ts` | literal URLs of `snd-1.js` and the 129 `Scc1t2/<n>.js` files, generated from the folder; only `sound.ts` imports it (so bundles without Play never name them) |
+| `src/soundFiles.ts` | literal URLs of `snd-1.js` and the 23 `Scc1t2/<n>.js` files, generated from the folder; only `sound.ts` imports it (so bundles without Play never name them) |
 | `src/options.ts` | the options, their validation and defaults (`resolveOptions`), the package's own words (EN, FR) |
 | `src/plugin.ts` | the rule and renderer both entries install |
 | `src/nodeRender.ts` | Node drawing: `nodeAbc2svg` + DOMPurify on a private jsdom window; `drawAbcBlock`, `abcBlockHtml`, `cleanSvg` |
@@ -53,7 +53,7 @@ Never `npm version` or `npm publish` (PUBLISH.md): the owner publishes.
 | `src/abcTokens.ts` | the app's ABC token reader (`src/lib/codemirror/abcTokens.ts`), unchanged but formatted; exported as `./abc-tokens` |
 | `abc-music.css` | `FAILED_BLOCK_CSS` then `INTERACTIVE_CSS` as a file (written from the constant, a test keeps them equal; Biome skips it), published |
 | `src/engine/` | the abc2svg adapter: `node.ts` (loading), `draw.ts` (drawing), `cleanMarkup.ts`, `scriptDirectives.ts`, `chordSpaces.ts`, `firstLineNumber.ts`, `titleHeading.ts`, `types.ts`, `sha1.ts` (sync, for font class names), `version.ts`, offsets, `warnings.ts` (messages 1-based, prefix off, unknown decorations placed) |
-| `vendor/abc2svg/` | abc2svg 1.23.7, **unmodified**, LGPL-3.0-or-later: COPYING, COPYING.LESSER, NOTICE, SHA256SUMS; `snd-1.js` built from the tag by upstream's rule, `Scc1t2/` its default sound font |
+| `vendor/abc2svg/` | abc2svg 1.23.7, **unmodified**, LGPL-3.0-or-later: COPYING, COPYING.LESSER, NOTICE, SHA256SUMS; `snd-1.js` built from the tag by upstream's rule, `Scc1t2/` its default sound font, **traditional instruments only** (`src/tradInstruments.ts`, default flute 73; a new abc2svg release keeps the same subset) |
 | `tools/abc2svg/build-module.mjs` | rebuilds one abc2svg script from a source tree as upstream's `jscu` rule does (how `snd-1.js` was made; reproduces upstream's 1.23.8 file) |
 | `test/` | Vitest; `fixtures/parity/` written by the app's code; `fixtures/failed/` the package's own failed-block HTML, written by `parity.test.ts` (`toMatchFileSnapshot`, `-u` to rewrite) and read by the browser test |
 | `tools/parity/` | regenerates the parity fixtures from the app checkout (README there) |

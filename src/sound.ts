@@ -3,10 +3,13 @@ import type { Abc2svgTune } from "./engine/types.js";
 import type { ResolvedOptions } from "./options.js";
 import { blockText, blockTunes, moduleScanText } from "./render.js";
 import { SOUND_FILES } from "./soundFiles.js";
+import { DEFAULT_PROGRAM_LINE, useShippedPrograms } from "./tradInstruments.js";
 
 /**
  * Play, through abc2svg's own player: `snd-1.js` (its `ToAudio` play data and its `Audio5` Web Audio output) with its
  * default sound font, `Scc1t2`, one file per instrument, fetched through `abc2svg.loadjs` as the music needs them.
+ * Only the instruments of traditional music are shipped (`tradInstruments.ts`): a voice that names none, or another,
+ * plays the default one, set by a `%%MIDI program` line put before the block's text for Play only.
  * Loaded by interactive.ts the first time Play is pressed. abc2svg's MIDI output and its port prompt (`AbcPlay`) are
  * not used, nor the player's settings in `localStorage`, nor a score's `%%soundfont` address: the music plays on the
  * vendored font only. One block plays at a time.
@@ -100,7 +103,8 @@ export async function play(request: PlayRequest): Promise<void> {
   try {
     player = await loadPlayer(request.options);
     const engine = await loadEngine(request.options);
-    const text = blockText(request.abc, request.options);
+    const drawn = blockText(request.abc, request.options);
+    const text = { ...drawn, text: `${DEFAULT_PROGRAM_LINE}${drawn.text}` };
     await loadModules(engine, moduleScanText(text));
     tunes = blockTunes(engine, text, request.options);
     page = pageWindow() as unknown as SoundPage;
@@ -121,6 +125,7 @@ export async function play(request: PlayRequest): Promise<void> {
   }
   const toAudio = (page.ToAudio as NonNullable<SoundPage["ToAudio"]>)();
   for (const [first, voices, , format] of tunes) {
+    useShippedPrograms(first);
     toAudio.add(first, voices, format);
   }
   let tune = 0;
@@ -134,7 +139,9 @@ export async function play(request: PlayRequest): Promise<void> {
     if (current !== entry) {
       return;
     }
-    for (const note of request.root.querySelectorAll(`[data-abc-music-note="${offset}"]`)) {
+    // The player counts in the text it read, which starts with the default program line the drawing has not.
+    const drawnOffset = offset - DEFAULT_PROGRAM_LINE.length;
+    for (const note of request.root.querySelectorAll(`[data-abc-music-note="${drawnOffset}"]`)) {
       note.classList.toggle(NOTE_ON, on);
     }
   };

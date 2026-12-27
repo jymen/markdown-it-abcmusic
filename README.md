@@ -174,7 +174,7 @@ chunks, loaded only when used.
 | `tunhd-1.js` | 2.9 kB | 1.4 kB | fetched at the first block |
 | another module (`grid-1.js`, `MIDI-1.js`…) | 1–24 kB | | only for a block that asks for it |
 | `snd-1.js` (abc2svg's player) | 52 kB | 17 kB | at the first Play |
-| a sound font instrument (`Scc1t2/0.js`, piano) | 257 kB | 192 kB | at the first Play, per instrument the music uses (flute, 73: 16 kB) |
+| a sound font instrument (`Scc1t2/73.js`, flute) | 16 kB | | at the first Play, per instrument the music uses (3–91 kB; the 23 shipped: 0.5 MB) |
 
 ## A block that cannot be drawn
 
@@ -378,13 +378,23 @@ text: a typed `%%beginjs` is a comment, and nothing it names is fetched.
 
 **Play** (`play: true`). "Play" loads abc2svg's own player, `snd-1.js`, and
 the instruments of its default sound font (`Scc1t2`, one file per General MIDI
-program, fetched as the music needs them: piano unless the score says
-`%%MIDI program …`), then plays every tune of the block in turn, lighting each
+program, fetched as the music needs them), then plays every tune of the block in turn, lighting each
 note as it sounds. The button becomes "Stop"; another block's Play stops the
 first; editing a block stops it. The score's `%%soundfont` address is ignored:
 the music plays on the vendored font only. abc2svg's MIDI output is not used,
 so no browser asks for MIDI access. A browser without Web Audio says so in the
 block.
+
+**Instruments.** The package ships the instruments of traditional music only,
+not the whole 5 MB font: hammered dulcimer (15), accordion (21), harmonica
+(22), bandoneon (23), nylon and steel guitars (24, 25), basses (32, 33),
+violin, viola and cello (40–42), harp (46), oboe for the bombarde (68),
+clarinet (71), piccolo (72), flute (73), recorder (74), pan flute (75), whistle
+(78), banjo (105), bagpipe (109), fiddle (110) and shanai (111). A voice plays
+the flute unless the score names another with `%%MIDI program <n>`; a program
+not in that list (piano, organ…) plays the flute too. The drum kit is not
+shipped: drums a score asks for (`%%MIDI drum`, `%%MIDI channel 10`)
+are not heard, and the block's status line says an instrument is missing.
 
 **Accessibility.** Every control is a `<button type="button">` with its name in
 the block's language (Play/Stop, Edit, Reset; Écouter/Arrêter, Modifier,
@@ -477,7 +487,8 @@ abc2svg's own build rule (upstream no longer offers 1.23.7 as built files;
 `tools/abc2svg/build-module.mjs`, which rebuilds upstream's 1.23.8 `snd-1.js`
 byte for byte). The sound font, `vendor/abc2svg/Scc1t2/`, is abc2svg's default
 one as abc2svg distributes it (the Scc1t2 SoundFont, credited by abc2svg to
-the HammerSound collection); see `vendor/abc2svg/NOTICE`.
+the HammerSound collection), its traditional instruments only, each file
+unchanged; see `vendor/abc2svg/NOTICE`.
 
 ## Migrating from 0.0.x
 

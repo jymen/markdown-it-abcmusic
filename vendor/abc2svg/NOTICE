@@ -25,9 +25,10 @@ byte, and on the 1.23.7 modules it gives the files above except for the year in
 the licence comment of their first lines (the release was built from a
 core/license reading 2014-2025; the tag reads 2014-2026).
 
-Scc1t2/ holds abc2svg's default sound font as abc2svg distributes it: the
-Scc1t2 SoundFont 2 bank, one General MIDI program per file (16384 the drum
-kit), base64 in a JavaScript array. abc2svg credits it to the HammerSound
+Scc1t2/ holds part of abc2svg's default sound font as abc2svg distributes it:
+the Scc1t2 SoundFont 2 bank, one General MIDI program per file, base64 in a
+JavaScript array. Only the files of the traditional instruments are kept
+(src/tradInstruments.ts lists them); each kept file is unchanged. abc2svg credits it to the HammerSound
 collection (http://www.ibiblio.org/thammer/HammerSound/localfiles/soundfonts/).
 The files are identical in the 1.23.7 and 1.23.8 trees. snd-1.js includes the
 JavaScript SoundFont 2 parser by imaya/GREE Inc and Colin Clark (MIT), as

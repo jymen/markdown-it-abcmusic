@@ -8,6 +8,7 @@ import MarkdownIt from "markdown-it";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import markdownItAbcMusic, { activate, drawPending, loadAbc2svg } from "../src/browser.js";
 import { openInAppUrl } from "../src/openInApp.js";
+import { DEFAULT_PROGRAM_LINE } from "../src/tradInstruments.js";
 import { startVendorServer, type VendorServer } from "./browser/server.js";
 
 /**
@@ -247,7 +248,8 @@ describe("Play in the browser", () => {
     expect(snd.conf?.sfu).toBe("Scc1t2");
 
     const box = root.querySelector("rect.abc-music__note") as SVGRectElement;
-    const offset = Number(box.dataset.abcMusicNote);
+    // The player counts in its own text, which starts with the default program line.
+    const offset = Number(box.dataset.abcMusicNote) + DEFAULT_PROGRAM_LINE.length;
     snd.conf?.onnote(offset, true);
     expect(box.classList.contains("abc-music__note--on")).toBe(true);
     snd.conf?.onnote(offset, false);
@@ -315,16 +317,18 @@ describe("Play in the browser", () => {
         ),
       );
     const before = server.requests.length;
+    await ask("Scc1t2/73.js");
     await ask("Scc1t2/0.js");
     await ask("Scc1t2/../evil.js");
     await ask("https://example.com/Scc1t2/0.js");
     await ask("Scc1t2/999.js");
     expect(results).toEqual([
-      "ok Scc1t2/0.js",
+      "ok Scc1t2/73.js",
+      "refused Scc1t2/0.js",
       "refused Scc1t2/../evil.js",
       "refused https://example.com/Scc1t2/0.js",
       "refused Scc1t2/999.js",
     ]);
-    expect(server.requests.slice(before)).toEqual(["/vendor/abc2svg/Scc1t2/0.js"]);
+    expect(server.requests.slice(before)).toEqual(["/vendor/abc2svg/Scc1t2/73.js"]);
   });
 });
