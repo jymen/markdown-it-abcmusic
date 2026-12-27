@@ -179,14 +179,24 @@
           text: `:::abc\nX:1\nT:With its range\n%%ambitus 1\nM:3/4\nL:1/4\nK:F\nF A c|f2 e|d c B|A3|]\n:::\n`,
         },
         {
-          title: "live: true, play: true (click the music or Edit to change it; Play lights the notes)",
+          title: "live: true, play: true, no instrument named: the default flute (click the music or Edit to change it; Play lights the notes)",
           options: { live: true, play: true },
           text: `:::abc\n${TUNE}:::\n`,
         },
         {
-          title: 'live: true, play: true, lang: "fr", on a flute (%%MIDI program 73); Play here stops the other',
+          title: 'live: true, play: true, lang: "fr", on a fiddle (%%MIDI program 110); Play here stops the other',
           options: { live: true, play: true, lang: "fr" },
-          text: `:::abc\n${JIG.replace("K:G\n", "K:G\n%%MIDI program 73\n")}:::\n`,
+          text: `:::abc\n${JIG.replace("K:G\n", "K:G\n%%MIDI program 110\n")}:::\n`,
+        },
+        {
+          title: "play: true, on a banjo (%%MIDI program 105)",
+          options: { play: true },
+          text: `:::abc\n${JIG.replace("K:G\n", "K:G\n%%MIDI program 105\n")}:::\n`,
+        },
+        {
+          title: "play: true, a piano asked (%%MIDI program 0): not shipped, plays the flute",
+          options: { play: true },
+          text: `:::abc\n${TUNE.replace(/K:([^\n]*)\n/, "K:$1\n%%MIDI program 0\n")}:::\n`,
         },
         {
           title: "A block abc2svg cannot draw: its ABC coloured, its messages placed in the block's own lines",
