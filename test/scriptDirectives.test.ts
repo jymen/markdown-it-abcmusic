@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import { abc2svgDraw } from "../src/engine/draw.js";
+import { nodeAbc2svg } from "../src/engine/node.js";
+import { withoutScriptDirectives } from "../src/engine/scriptDirectives.js";
+
+/**
+ * abc2svg never runs or draws the code a text carries. Ported from AbcMusicStudio's `scriptDirectives.test.ts`; the
+ * package has no score model, so the second test checks the drawing alone and the third the module loader directly.
+ */
+
+const engine = nodeAbc2svg() as unknown as Record<string, unknown>;
+
+const TUNE = [
+  "X:1",
+  "T:t",
+  '%%show_source *<img src=x onerror="abc2svg.pwned = 1">',
+  '%%titlefont x</style><img src=x onerror="abc2svg.pwned = 1"> 20',
+  '%%composerfont serif 12 class=a"onmouseover="abc2svg.pwned=1',
+  "%%historyfont serif 10 class=plain-name_1",
+  "%%gchordfont Satisfy 14",
+  "M:4/4",
+  "L:1/8",
+  "K:G",
+  "%%beginjs",
+  "abc2svg.pwned = (abc2svg.pwned || 0) + 1;",
+  "%%endjs",
+  "I:beginjs",
+  "abc2svg.pwned = (abc2svg.pwned || 0) + 1;",
+  "I:endjs",
+  "%%loadjs ../../../package.json",
+  "%%beginsvg",
+  '<script>abc2svg.pwned = 1</script><g onload="abc2svg.pwned = 1"></g>',
+  "%%endsvg",
+  "%%beginml",
+  '<img src=x onerror="abc2svg.pwned = 1">',
+  "%%endml",
+  "%%begintext",
+  "some words",
+  "%%endtext",
+  "GABc d2B2|",
+  "",
+].join("\n");
+
+describe("script directives", () => {
+  it("become comment lines of the same length, the text blocks and the music untouched", () => {
+    const safe = withoutScriptDirectives(TUNE);
+    expect(safe.length).toBe(TUNE.length);
+    expect(safe.split("\n").map((l) => l.length)).toEqual(TUNE.split("\n").map((l) => l.length));
+    expect(safe).not.toMatch(/beginjs|pwned|loadjs|<script|onerror|onload|beginsvg|beginml/);
+    expect(safe).toContain("%%begintext\nsome words\n%%endtext\nGABc d2B2|");
+    // A font line is kept unless its value could leave the drawing's <style>.
+    expect(safe).toContain("%%gchordfont Satisfy 14");
+    expect(withoutScriptDirectives("%abc %%beginjs\nx()\n%abc %%endjs\n")).toBe("%             \n%  \n%           \n");
+    // The directive prefix never changes, so `!beginjs` stays what abc2svg reads as music text, never a directive.
+    expect(withoutScriptDirectives("%%ss-pref !\n!beginjs\nx()\n!endjs\n")).toBe(
+      "%          \n!beginjs\nx()\n!endjs\n",
+    );
+    const crlf = "X:1\r\n%%loadjs evil.js\r\nK:C\r\nC|\r\n";
+    expect(withoutScriptDirectives(crlf)).toBe(`X:1\r\n%${" ".repeat("%%loadjs evil.js".length - 1)}\r\nK:C\r\nC|\r\n`);
+  });
+
+  it("are not run by the drawing, and the drawing holds no script or handler", () => {
+    nodeAbc2svg().modules.load(
+      withoutScriptDirectives(TUNE),
+      () => undefined,
+      () => undefined,
+    );
+    const drawing = abc2svgDraw(nodeAbc2svg(), TUNE);
+    expect(engine.pwned).toBeUndefined();
+    expect(drawing.markup).toContain("<svg");
+    expect(drawing.markup).not.toMatch(/<script|onload|onerror|onmouseover|<img/i);
+  });
+
+  it("load no file: the module loader is never asked, and refuses a path anyway", () => {
+    const node = nodeAbc2svg();
+    const load = node.loadjs;
+    if (!load) {
+      throw new Error("abc2svg has no loadjs");
+    }
+    const asked: string[] = [];
+    node.loadjs = (file, relay, onerror) => {
+      asked.push(file);
+      load(file, relay, onerror);
+    };
+    try {
+      expect(
+        node.modules.load(
+          withoutScriptDirectives(TUNE),
+          () => undefined,
+          () => undefined,
+        ),
+      ).toBe(true);
+    } finally {
+      node.loadjs = load;
+    }
+    expect(asked).toEqual([]);
+    const relay = vi.fn();
+    const refused = vi.fn();
+    load("../../../package.json", relay, refused);
+    load("/etc/passwd", relay, refused);
+    expect(relay).not.toHaveBeenCalled();
+    expect(refused).toHaveBeenCalledTimes(2);
+  });
+
+  it("cannot reach code generation in the server's abc2svg either", () => {
+    const run = engine.Abc as new (user: object) => { tosvg: (name: string, text: string) => void };
+    const errors: string[] = [];
+    const abc = new run({
+      errmsg: (m: string) => errors.push(m),
+      img_out: () => undefined,
+      read_file: () => undefined,
+    });
+    expect(() => abc.tosvg("t", "X:1\nK:C\n%%beginjs\nabc2svg.pwned = 1;\n%%endjs\nC|\n")).toThrow(
+      /Code generation from strings disallowed/,
+    );
+    expect(engine.pwned).toBeUndefined();
+  });
+});
+
+describe("font directives", () => {
+  it("keep a plain class name and neutralise one that leaves its attribute", () => {
+    const plain = "%%titlefont serif 20 class=title-a_1";
+    const quoted = '%%titlefont serif 20 class=a"onmouseover="x';
+    const apostrophe = "%%titlefont serif 20 class=a'b";
+    expect(withoutScriptDirectives(`X:1\n${plain}\nK:C\n`)).toContain(plain);
+    expect(withoutScriptDirectives(`X:1\n${quoted}\nK:C\n`)).not.toContain("onmouseover");
+    expect(withoutScriptDirectives(`X:1\n${apostrophe}\nK:C\n`)).not.toContain("class=a'b");
+  });
+});

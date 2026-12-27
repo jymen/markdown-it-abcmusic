@@ -1,0 +1,10 @@
+{
+ "kind": "failed",
+ "messages": [
+  {
+   "column": 0,
+   "line": 0,
+   "message": "nothing to draw"
+  }
+ ]
+}

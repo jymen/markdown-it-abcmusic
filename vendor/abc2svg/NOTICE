@@ -1,0 +1,22 @@
+abc2svg 1.23.7, shipped unmodified with markdown-it-abcmusic
+=============================================================
+
+The files in this folder, except NOTICE and SHA256SUMS, are abc2svg by
+Jean-François Moine, release v1.23.7 (2026-11-08), unmodified:
+
+- abc2svg-1.js, the core (its music font embedded as a data URL);
+- the *-1.js modules it loads on demand for some %% directives.
+
+Upstream: https://chiselapp.com/user/moinejf/repository/abc2svg
+Downloaded 2026-11-11 from http://moinejf.free.fr/abc2svg.zip
+(sha256 1175a7e7c1853949b991dd7d072e4614bd4c0e0da4e02f6fea71dc89b9df262b).
+SHA256SUMS lists each file's checksum; the package's tests check them.
+
+Licence: GNU Lesser General Public License, version 3 or later
+(COPYING.LESSER, which builds on the GNU GPL version 3 text in COPYING).
+
+markdown-it-abcmusic is MIT-licensed. It does not bundle, minify or change
+abc2svg: it reads these files at run time (src/engine/node.ts) and runs them
+in a node:vm context of their own. You may replace them with another build of
+abc2svg 1.x by putting its files in this folder; the corresponding source of
+abc2svg is available from the upstream address above.

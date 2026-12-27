@@ -1,0 +1,14 @@
+X:1
+T:Probe
+%%beginjs
+globalThis.ran = true;
+%%endjs
+%%beginsvg
+<script>globalThis.ran = true;</script><g id="evil"/>
+%%endsvg
+%%loadjs ../x.js
+M:4/4
+L:1/8
+Q:"<img src=x onerror=y()>" 1/4=120
+K:C
+"<img src=x onerror=y()>"CDEF GABc|

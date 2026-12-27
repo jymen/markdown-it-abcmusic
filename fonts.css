@@ -1,0 +1,39 @@
+/*
+ * markdown-it-abcmusic: optional font aliases for the drawings' text face.
+ *
+ * The default text font is named "Bookman-Light" in the ABC, which abc2svg writes into the SVG as the family
+ * "Bookman" at weight 300 (`font:300 12px Bookman`). No web font has that name. These rules give it to a Bookman
+ * the reader's system already has (TeX Gyre Bonum, Bookman Old Style, URW Bookman), without downloading anything.
+ * A reader with none of them sees the browser's default serif.
+ *
+ * To serve the face yourself instead, declare "Bookman" with TeX Gyre Bonum's files (GUST Font License), as
+ * AbcMusicStudio does: see the README, "Fonts".
+ *
+ * The chord face (Satisfy) and the title faces (Almendra, Lora, Rye, Spectral, Cinzel) are Google Fonts: the README
+ * gives the <link> that loads them.
+ */
+@font-face {
+  font-family: "Bookman";
+  src:
+    local("TeX Gyre Bonum"), local("TeXGyreBonum-Regular"), local("Bookman Old Style"), local("BookmanOldStyle"),
+    local("URW Bookman"), local("URW Bookman L"), local("URWBookman-Light"), local("Bookman-Light");
+  font-weight: 100 500;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Bookman";
+  src:
+    local("TeX Gyre Bonum Italic"), local("TeXGyreBonum-Italic"), local("Bookman Old Style Italic"),
+    local("BookmanOldStyle-Italic"), local("URW Bookman Light Italic"), local("URWBookman-LightItalic"),
+    local("Bookman-LightItalic");
+  font-weight: 100 500;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Bookman";
+  src:
+    local("TeX Gyre Bonum Bold"), local("TeXGyreBonum-Bold"), local("Bookman Old Style Bold"),
+    local("BookmanOldStyle-Bold"), local("URW Bookman Demi"), local("URWBookman-Demi"), local("Bookman-Demi");
+  font-weight: 600 900;
+  font-style: normal;
+}

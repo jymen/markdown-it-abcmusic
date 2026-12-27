@@ -1,0 +1,26 @@
+<div class="abc-music abc-music--error"><style>:where(.abc-music__source){counter-reset:abc-music-line;overflow-x:auto}
+:where(.abc-music__line){counter-increment:abc-music-line}
+:where(.abc-music__line)::before{content:counter(abc-music-line);display:inline-block;min-width:3ch;margin-right:1.5ch;text-align:right;color:var(--abc-music-line-number,light-dark(#6b6b6b,#8a8a8a));user-select:none}
+:where(.abc-music__line--flagged){background:var(--abc-music-flagged,light-dark(#fce5bb,#4a3312))}
+:where(.abc-music__at){text-decoration:underline wavy var(--abc-music-at,light-dark(#cc2921,#f47b74));text-underline-offset:3px}
+:where(.abc-music__place){font-weight:600}
+:where(.abc-tok-accidental){color:var(--abc-tok-accidental,light-dark(#ba2019,#f47b74))}
+:where(.abc-tok-annotation){color:var(--abc-tok-annotation,light-dark(#ad005a,#ff7cca));font-style:italic}
+:where(.abc-tok-bar){color:var(--abc-tok-bar,light-dark(#5e23a4,#b189df));font-weight:600}
+:where(.abc-tok-chord){color:var(--abc-tok-chord,light-dark(#ad005a,#ff7cca));font-weight:600}
+:where(.abc-tok-comment){color:var(--abc-tok-comment,light-dark(#555555,#a4a4a4));font-style:italic}
+:where(.abc-tok-decoration){color:var(--abc-tok-decoration,light-dark(#1b5249,#70eed3))}
+:where(.abc-tok-directive){color:var(--abc-tok-directive,light-dark(#6a22b5,#b189df));font-style:italic}
+:where(.abc-tok-ending){color:var(--abc-tok-ending,light-dark(#5e23a4,#b189df));font-weight:700}
+:where(.abc-tok-field){color:var(--abc-tok-field,light-dark(#0052b4,#57a1f9));font-weight:600}
+:where(.abc-tok-fieldValue){color:var(--abc-tok-fieldValue,light-dark(#454545,#a4a4a4))}
+:where(.abc-tok-grace){color:var(--abc-tok-grace,light-dark(#0052b4,#57a1f9))}
+:where(.abc-tok-inlineField){color:var(--abc-tok-inlineField,light-dark(#0052b4,#57a1f9));font-weight:600}
+:where(.abc-tok-length){color:var(--abc-tok-length,light-dark(#555555,#a4a4a4))}
+:where(.abc-tok-lyrics){color:var(--abc-tok-lyrics,light-dark(#ad005a,#ff7cca));font-style:italic}
+:where(.abc-tok-note){color:var(--abc-tok-note,light-dark(#121212,#fcfcfc))}
+:where(.abc-tok-repeat){color:var(--abc-tok-repeat,light-dark(#4e1f90,#b189df));font-weight:700}
+:where(.abc-tok-rest){color:var(--abc-tok-rest,light-dark(#555555,#a4a4a4));font-weight:600}
+:where(.abc-tok-slurTie){color:var(--abc-tok-slurTie,light-dark(#555555,#a4a4a4))}
+:where(.abc-tok-text){color:var(--abc-tok-text,light-dark(#222222,#e1e1e1))}
+:where(.abc-tok-tuplet){color:var(--abc-tok-tuplet,light-dark(#333333,#fad18a))}</style><p class="abc-music__heading">This music could not be drawn</p><pre class="abc-music__source"><span class="abc-music__line abc-music__line--flagged"><span class="abc-tok-text abc-music__at">n</span><span class="abc-tok-text">o tune &lt;b&gt;here&lt;/b&gt;</span></span></pre><p class="abc-music__messages-label">Messages from abc2svg</p><ul class="abc-music__messages"><li class="abc-music__message"><span class="abc-music__place">Line 1, column 1</span> End of file in tune header</li></ul></div>

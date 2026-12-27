@@ -1,0 +1,10 @@
+{
+ "kind": "failed",
+ "messages": [
+  {
+   "message": "abc2svg:14:1 Error: End of file in tune header",
+   "line": 12,
+   "column": 0
+  }
+ ]
+}

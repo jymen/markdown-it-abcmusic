@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>markdown-it-abcmusic demo</title>
+    <link rel="icon" href="data:," />
+    <!-- The faces the drawings name: the chord and title faces from Google Fonts, the text face by fonts.css. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Satisfy&family=Cinzel&family=Almendra:wght@400;700&family=Lora:wght@700&family=Rye&family=Spectral&display=swap"
+    />
+    <link rel="stylesheet" href="/fonts.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "markdown-it": "/node_modules/markdown-it/dist/browser/markdown-it.esm.min.mjs",
+          "dompurify": "/node_modules/dompurify/dist/purify.es.mjs"
+        }
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #fbfaf7;
+        --fg: #1d1d1f;
+        --muted: #6b6b70;
+        --card: #ffffff;
+        --line: #e3e1db;
+        --accent: #2563eb;
+        color-scheme: light;
+      }
+      [data-theme="dark"] {
+        --bg: #16171b;
+        --fg: #e9e7e2;
+        --muted: #a0a0a8;
+        --card: #202127;
+        --line: #33343c;
+        --accent: #7aa2ff;
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      header {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid var(--line);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.15rem;
+      }
+      header button {
+        font: inherit;
+        padding: 0.35rem 0.8rem;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--fg);
+        cursor: pointer;
+      }
+      main {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 1rem 1.5rem 4rem;
+      }
+      section {
+        margin: 1.5rem 0;
+        padding: 1rem 1.25rem;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      section h2 {
+        margin: 0 0 0.25rem;
+        font-size: 1rem;
+      }
+      code {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      #status {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      /* The drawing takes the text colour (abc2svg draws in currentColor) and the block's width. */
+      .abc-music svg {
+        max-width: 100%;
+        height: auto;
+      }
+      .abc-music__open {
+        margin: 0.25rem 0 0;
+        font-size: 0.85rem;
+      }
+      .abc-music__open a {
+        color: var(--accent);
+      }
+      .abc-music--pending pre {
+        white-space: pre-wrap;
+        color: var(--muted);
+      }
+      /* A failed block: the package colours its ABC (light or dark by the page's color-scheme); the page sets the box. */
+      .abc-music--error pre {
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        font: 14px/1.5 ui-monospace, monospace;
+      }
+      .abc-music__heading {
+        margin: 0 0 0.35rem;
+        font-weight: 600;
+      }
+      .abc-music__messages-label {
+        margin: 0.5rem 0 0.15rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .abc-music__messages {
+        margin: 0;
+        padding-left: 1.25rem;
+      }
+      .abc-music__message {
+        color: light-dark(#b42318, #ff8a80);
+      }
+      textarea {
+        width: 100%;
+        min-height: 9rem;
+        box-sizing: border-box;
+        font: 14px/1.4 ui-monospace, monospace;
+        background: var(--bg);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>markdown-it-abcmusic <span id="version"></span></h1>
+      <span id="status">Loading…</span>
+      <button id="theme" type="button" aria-pressed="false">Dark page</button>
+    </header>
+    <main id="demo"></main>
+    <script type="module">
+      import MarkdownIt from "markdown-it";
+      import markdownItAbcMusic, { ABC2SVG_VERSION, drawPending, isAbc2svgLoaded } from "/dist/browser.js";
+
+      // Tunes written for this page.
+      const SCALE = "X:1\nT:A Scale in G\nM:4/4\nL:1/8\nK:G\nGABc defg|gfed cBAG|\n";
+      const TUNE =
+        'X:1\nT:Demo Reel\nR:reel\nC:Demo\nM:4/4\nL:1/8\nK:D\n|:"D"FAdA FAdA|"G"B2GB "D"AFDF|"Em"E2FG "A"ABcA|"D"d2fe d4:|\n';
+      const JIG = 'X:1\nT:Demo Jig\nR:jig\nM:6/8\nL:1/8\nK:G\n"G"GAB "C"c2e|"G"dBG "D"A2F|"G"GAB "C"cde|"D"d2c "G"B3|]\n';
+      const SECTIONS = [
+        { title: "Default options", options: {}, text: `A scale, drawn with the defaults:\n\n:::abc\n${SCALE}:::\n` },
+        { title: "Two blocks, one after text", options: {}, text: `:::abc\n${TUNE}:::\n\nThe opening bar: :::abc M:6/8 L:1/8 K:G GAB c2e| :::\n` },
+        { title: "staffWidth: 420", options: { staffWidth: 420 }, text: `:::abc\n${TUNE}:::\n` },
+        { title: "scale: 1.4", options: { scale: 1.4 }, text: `:::abc\n${SCALE}:::\n` },
+        {
+          title: 'fonts: { chords: ["Segoe Print", "cursive"], title: "Rye" }',
+          options: { fonts: { chords: ["Segoe Print", "cursive"], title: "Rye" } },
+          text: `:::abc\n${JIG}:::\n`,
+        },
+        { title: "transpose: 2 (G to A, chords included)", options: { transpose: 2 }, text: `:::abc\n${JIG}:::\n` },
+        { title: 'lang: "fr"', options: { lang: "fr" }, text: `Un extrait :\n\n:::abc\n${JIG}:::\n\n:::abc\nX:1\nK:C\n:::\n` },
+        { title: "openInApp: false", options: { openInApp: false }, text: `:::abc\n${SCALE}:::\n` },
+        {
+          title: 'abc2svgUrl: "/vendor/abc2svg/" (the first instance to load abc2svg wins) and a module, %%ambitus',
+          options: { abc2svgUrl: "/vendor/abc2svg/" },
+          text: `:::abc\nX:1\nT:With its range\n%%ambitus 1\nM:3/4\nL:1/4\nK:F\nF A c|f2 e|d c B|A3|]\n:::\n`,
+        },
+        {
+          title: "A block abc2svg cannot draw: its ABC coloured, its messages placed in the block's own lines",
+          options: {},
+          text: `Some text before, so the block does not start at the top of the page.\n\n:::abc\nX:1\nM:6/8\nL:1/8\nK:G\n%%beginps\n% the A part, two bars\n|:"G"GAB "C"c2e|"G"dBG !roll!A2F:|\n:::\n`,
+        },
+        {
+          title: 'In French (lang: "fr"): no K: line, a bad tempo, an unknown clef, and "& <b>" shown as text',
+          options: { lang: "fr" },
+          text: ':::abc\nX:1\nM:4/4\nL:1/8\nQ:1/4=zz\nV:1 clef=zz % Me & <b>you</b>\n"G"GABc dBAG|"D"FGAB c2A2|\n:::\n',
+        },
+        {
+          title: "Safety: a score that tries to run code",
+          options: {},
+          text: ':::abc\nX:1\nT:Probe\n%%beginjs\nwindow.ran = true;\n%%endjs\n%%loadjs evil-1.js\nK:C\n"<img src=x onerror=alert(1)>"CDEF GABc|\n:::\n',
+        },
+      ];
+
+      document.getElementById("version").textContent = `(abc2svg ${ABC2SVG_VERSION})`;
+      const main = document.getElementById("demo");
+      for (const { title, options, text } of SECTIONS) {
+        const section = document.createElement("section");
+        section.innerHTML = `<h2></h2><code></code><div class="body"></div>`;
+        section.querySelector("h2").textContent = title;
+        section.querySelector("code").textContent = `md.use(markdownItAbcMusic, ${JSON.stringify(options)})`;
+        // Rendered before abc2svg is here: placeholders, drawn by drawPending below.
+        section.querySelector(".body").innerHTML = new MarkdownIt().use(markdownItAbcMusic, options).render(text);
+        main.append(section);
+      }
+
+      const editor = document.createElement("section");
+      editor.innerHTML = `<h2>Edit and redraw</h2><code>md.render on every keystroke, once abc2svg is loaded</code><textarea name="abc" aria-label="Markdown with ABC" spellcheck="false"></textarea><div class="body"></div>`;
+      main.append(editor);
+      const area = editor.querySelector("textarea");
+      area.value = `:::abc\n${TUNE}:::\n`;
+      const live = new MarkdownIt().use(markdownItAbcMusic);
+      const redraw = async () => {
+        const body = editor.querySelector(".body");
+        body.innerHTML = live.render(area.value);
+        await drawPending(body);
+      };
+      area.addEventListener("input", redraw);
+
+      const status = document.getElementById("status");
+      const started = performance.now();
+      const drawn = await drawPending();
+      await redraw();
+      status.textContent = `${drawn} placeholders drawn in ${Math.round(performance.now() - started)} ms; loaded: ${isAbc2svgLoaded()}; code ran: ${window.ran === true}`;
+
+      const theme = document.getElementById("theme");
+      theme.addEventListener("click", () => {
+        const dark = document.documentElement.dataset.theme !== "dark";
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        theme.setAttribute("aria-pressed", String(dark));
+        theme.textContent = dark ? "Light page" : "Dark page";
+      });
+      if (new URLSearchParams(location.search).get("theme") === "dark") {
+        theme.click();
+      }
+    </script>
+  </body>
+</html>

@@ -1,12 +1,8 @@
-import { defineConfig } from 'vitest/config';
-import pkg from './package.json';
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  define: {
-    __PKG_VERSION__: JSON.stringify(pkg.version),
-  },
   test: {
-    environment: 'node',
-    include: ['src/test/**/*.test.ts'],
+    environment: "node",
+    include: ["test/**/*.test.ts"],
   },
 });

@@ -1,31 +1,20 @@
 {
   "compilerOptions": {
-    /* Base Options: */
-    "esModuleInterop": true,
-    "skipLibCheck": true,
     "target": "es2022",
-    "allowJs": true,
-    "moduleDetection": "force",
-    "moduleResolution": "nodeNext",
-    "module": "nodeNext",
+    "lib": ["es2022", "dom"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "checkJs": true,
-    "noImplicitAny": false,
+    "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
-    "strictNullChecks": true,
-    /* Strictness */
-
-    /* AND if you're building for a library: */
-    "declaration": true,
-
-    /* AND if you're building for a library in a monorepo: */
-    "declarationMap": true,
-    "emitDeclarationOnly": true,
-    "outDir": "dist",
-    // No access to DOM
-    "lib": ["es2022"]
+    "skipLibCheck": true,
+    "noEmit": true
   },
-  "include": ["src"],
-  "exclude": ["test", "vitest.config.ts", "node_modules"]
+  "include": ["src", "test", "vitest.config.ts"]
 }
