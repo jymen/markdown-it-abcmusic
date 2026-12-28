@@ -1,5 +1,11 @@
 # markdown-it-abcmusic
 
+## 1.0.0 (2026-12-28)
+
+The first stable release, published under the npm dist-tag `latest` together
+with AbcMusicStudio v0.5. The same code as 1.0.0-rc.1: `npm install
+markdown-it-abcmusic` now gives 1.x instead of 0.0.x.
+
 ## 1.0.0-rc.1 (2026-12-27)
 
 The release candidate of 1.0, published under the npm dist-tag `next`: the

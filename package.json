@@ -1,6 +1,6 @@
 {
   "name": "markdown-it-abcmusic",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0",
   "description": "markdown-it plugin that draws :::abc music blocks as SVG with abc2svg, safe by default",
   "keywords": [
     "markdown-it",
