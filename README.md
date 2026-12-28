@@ -1,5 +1,10 @@
 # markdown-it-abcmusic
 
+[![npm](https://img.shields.io/npm/v/markdown-it-abcmusic.svg)](https://www.npmjs.com/package/markdown-it-abcmusic)
+[![licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+**npm:** [`markdown-it-abcmusic`](https://www.npmjs.com/package/markdown-it-abcmusic) · `npm install markdown-it markdown-it-abcmusic`
+
 A [markdown-it](https://github.com/markdown-it/markdown-it) plugin that draws
 music written in [ABC notation](https://abcnotation.com/) as SVG, with
 [abc2svg](https://chiselapp.com/user/moinejf/repository/abc2svg).
